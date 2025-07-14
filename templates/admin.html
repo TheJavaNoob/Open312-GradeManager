@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}系统管理{% endblock %}
+
+{% block content %}
+<div style="display:flex; justify-content: center;">
+    <table id="users-table"></table>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            // Get user data from the server
+            var table = new Tabulator("#users-table", {
+                layout: "fitColumns",
+                columns: [
+                    { title: "用户名", field: "username", width: 150 },
+                    { title: "权限", field: "role", width: 150 },
+                    { title: "创建日期", field: "creation_date", width: 200 },
+                ],
+                data: list_user_data, // Assuming `list_user_data` is a JavaScript variable containing the data
+            });
+        });
+    </script>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% endblock %}

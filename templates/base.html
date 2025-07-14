@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Open312成绩管理系统{% endblock %}</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/water.css@2/out/light.css">
+    <style>
+        *{
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            display: flex;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            max-width: none;
+            flex-direction: column;
+        }
+
+        main{
+            flex: 1;
+        }
+
+        .banner {
+            position: relative;
+            width: 100%;
+            height: 20vh;
+            overflow: hidden;
+        }
+
+        .banner img {
+            position: absolute;
+            object-fit: cover;
+            width: 100vw; 
+            height: 20vh;
+        }
+
+        .banner h1{
+            position: relative;
+            font-size: 2em;
+            margin: 0;
+            top: calc(10vh - 1em);
+            left: 10vw;
+            padding-left: 10px;
+            text-align: left;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .navbar {
+            display: flex;
+            justify-content:left;
+            background-color: #f0f0f0;
+            padding:5px 10vw;
+        }
+        .navbar a {
+            text-decoration: none;
+            color: #000;
+            padding: 10px;
+        }
+
+        .navbar a:hover {
+            color: #555;
+        }
+
+        .navbar-gap {
+            flex-grow: 1;
+        }
+
+        .user-info {
+            justify-self: right;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding-left: 10px;
+            padding-right: 10px;
+            font-size: 14px;
+        }
+
+        .user-info span {
+            color: #666;
+        }
+
+        .user-info a {
+            color: #007bff;
+            padding-left: 0;
+            padding-right: 0;
+            text-decoration: none;
+        }
+
+        footer {
+            background-color: #f8f9fa;
+            color: #666;
+            font-size: 14px;
+        }
+
+    </style>
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <header>
+        <div class="header-content">
+            <div class="banner">
+                <img src="/static/assets/images/banner.jpg" alt="横幅">
+                <h1>广州七中成绩管理系统</h1>
+            </div>
+            {% if hide_navbar %}
+            {% else %}
+            <nav class="navbar">
+                <a href="/exams">考试汇总</a>
+                <a href="/add_exam">添加考试</a>
+                <a href="/trends">成绩趋势</a>
+                {% if current_user and current_user.role == 'admin' %}
+                <a href="/admin">系统管理</a>
+                {% endif %}
+                <div class="navbar-gap"></div>
+                {% if current_user %}
+                <div class="user-info">
+                    <span>欢迎，{{ current_user.username }}</span>
+                    {% if current_cohort %}
+                    <span>当前届次：{{ current_cohort.name }}</span>
+                    {% endif %}
+                    <a href="javascript:logout()">退出登录</a>
+                    <a href="/reselect_cohort">重选届次</a>
+                </div>
+                {% endif %}
+            </nav>
+            {% endif %}
+            
+            
+        </div>
+        <sl-divider style="margin: 0;"></sl-divider>
+    </header>
+    
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+    
+    <footer style="margin-top: 40px; padding: 20px; text-align: center; border-top: 1px solid #e0e0e0;">
+        <p>&copy; 2025 TheJavaNoob. 保留所有权利.</p>
+    </footer>
+    <script>
+        async function logout() {
+            const response = await fetch('/api/auth/logout', {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            });
+            if (response.ok && response.json().success) {
+                window.location.href = '/login';
+            } else {
+                alert('登出失败，请重试');
+                window.location.reload();
+            }
+        }
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,580 @@
+成绩管理系统
+成绩机制简介：
+* 语数英三科必选（各科总分150）
+* 高一上学期九科皆选
+* 文/理分科：物理/历史选一科（各科总分100）
+* 选考科目：化学/地理/生物/政治选两科（各科总分100）
+* 选考科目需要通过某种算法，根据排名计算赋分（总分100）
+* 赋分后单科排名一般不变
+* 不同选科组合之间的总分，赋分后才可比较
+* 文理之间总分一般不比较
+* 英语成绩包括笔试与听说考试，笔试占130分，许多考试不考听说，故英语总分130
+* 初中全部不分科，但大部分考试只有语数英物化政史七科
+
+关键概念翻译
+届 - cohort
+科目分数/总分统称 - score_type
+总分（三科，四科等） - total
+赋分 - normalized_score
+原始分 - original_score
+排名 - rank
+班号 - class_id
+班内学号 - student_number
+5位学号 - full_student_number
+年级 - grade_level
+选科组合 - subject_combination
+学生记录（会改变） - student_record
+学生信息（不变） - person
+统计数据 - statistics
+区 - district
+单科中英文缩写：语数英物历化生政地 - CMEFHKBPG （按读音第一个音素）
+写选科组合字符串时按以上顺序
+
+后端架构：
+所有Python代码尽量明确变量，参数与返回值类型，除非类型十分明确
+API(api/)与业务流程(services/)
+* 使用Pydantic处理request和response
+* api层只负责request和response处理，所有业务逻辑放在service层（本文件中未写出也一样）
+* 为避免命名冲突，api层的函数加_api后缀
+* request和response的dataclass定义在api层
+* auth_api.py
+    * login
+    * logout
+    * get_current_user -> username, role
+* cohorts_api.py
+    * 正在操作的届次信息与每个用户对应
+    * lookup_cohorts()
+    * select_cohort(cohort_id)
+    * get_current_cohort
+* lookup_api.py
+    * 所有lookup返回文字值和id
+    * lookup_classes()
+    * lookup_students()
+    * lookup_exams() -> [exam_record]
+* exams_api.py
+    * upload_exam(file, exam_name, exam_date)
+    * download_exam_report(exam_id, [included_subsheets: subsheet])
+    * download_trend_report([student_id], [exam_id])
+    * reupload_exam(exam_id)
+    * get_exam_table(exam_id)
+    * update_grade_or_statistic_records([statistic_record])
+    * delete_exam(exam_id)
+* admin_api.py
+    * add_cohort(id)
+    * add_user(username,password)
+    * remove_user(username)
+    * get_all_users()
+* progress_api.py
+    * 使用StreamingResponse
+    * get_progress(session_id)
+核心服务(services/)
+* 数据的dataclass定义在services层
+* 所有用户可见的提示信息用中文
+* 所有服务为functional，不使用类
+* auth.py
+    * sessions = []
+    * _verify_session_token -> success
+* cohorts.py
+    * current_cohort = map(session_id, cohort_id)
+    * get_current_cohort(session_id)
+* exams.py
+    * upload_exam(file, exam_name, exam_date)
+        * 若exam_name为空则取filename
+        * 储存用户上传的文件
+        * 调用read_excel
+        * 获取cohort_id并打开数据库
+        * 调用preprocess_and_save_data储存数据(exam_name, exam_date)
+        * 关闭数据库
+        * 返回成功与否以及错误信息
+    * download_exam_record(exam_id, [included_subsheets: str])
+        * 调用read_and_analyze_data -> df, df_class, df_missing
+        * 调用generate_excel_file（df, df_class, df_missing, [included_subsheets]) -> file_name
+        * 下载文件
+        * 同时更新进度条
+    * reupload_exam(file, exam_id)
+        * 储存用户上传的文件
+        * 调用read_excel
+        * 获取cohort_id并打开数据库
+        * 调用preprocess_updated_data
+        * 关闭数据库
+    * get_exam_table
+        * 调用read_and_analyze_data获取df
+        * 调用populate_formatted_student_info
+        * _format_visualization_table_headers(df) -> columns:{title:, score_type:, statistic_id:}
+        * 可编辑列仅为score_type<=9 & statistic_id<=1
+        * _convert_to_json(df)
+    * update_grade_records
+        * 检查数据合理性_validate_data
+        * 打开数据库
+        * 调用overwrite_exam_records()
+        * 关闭数据库
+        * 调用get_exam_table更新数据并返回结果
+* progress.py
+    * dataclass progress
+    * map(session_id, progress)
+    * set_progress(total_steps, current_step, message)
+    * get_progress -> total_steps, current_step, message
+
+数据库设计与初始化(database_init.py)
+* init_user_database()
+* 数据库文件处理
+    * 每一届一个数据库
+    * 文件名（xxxx.sqlite，如2022c.sqlite，c/g代表初/高中）
+    * 文件名即唯一id
+    * 自动生成届名
+* 所有id从1开始，0留作特殊用途
+* 用户数据库与用户表
+    * UUID，用户名（唯一），密码hash，密码salt，权限等级（user|admin）
+* 考试信息表(exam_info)：id（届内唯一），名称，考试日期，年级编号（初一-高三为1-6），考试类型，是否选科，创建人
+* 考试-科目连接表：考试id，科目id（复合主键）
+* 学生记录表：唯一id，对应Person id，班级2位，班内学号2位，届次id，姓名，选科组合
+    * 输入的学号格式：1位年级号+2位班级号+2位班内学号，年级不储存，其他分开储存
+    * 后四位学号会因为选科分班，学生转班而变化，且不同届之间不唯一
+    * 若学生任意信息变化，则增加一行记录，并更新Person表里的信息
+    * 学生信息表在每次输入考试数据时自动维护，不能手动更改
+    * 选科id为0则代表未选科
+* 唯一学生信息（Person）表：唯一id，姓名，最新记录id
+    * 姓名，输入保证不出现重名
+    * 最新记录id对应学生记录表中的最新id，在导入考试时维护
+* 成绩记录表：唯一id，考试id，学生id，科目id，成绩(decimal)
+* 班级表：班级id（唯一），班级名
+    * 班级id即x班，输入保证唯一，但不是自动递增
+    * 班级名”xxxx届x班“目前自动生成
+    * 班级表在输入时维护
+* 统计数据记录表（若用户手动输入了统计数据）
+    * 唯一id，考试id，学生id，科目/总分id，统计数据类型id，数据（decimal）
+* 遵循第三范式
+dataclass模块(models/
+* 所有数据库记录的dataclass
+* 科目与总分枚举(ScoreType)
+    * 1-9=语数英物历化生政地
+    * 10-12=三科、四科、六科（按选科）
+    * 13-16=3+物、3+历、九科（未选科情况）
+    * 16=七科（初中）
+    * 17=总分（科目不完整的小考，根据考试-科目连接表推理）
+* 总分与科目翻译
+    * get_subjects_from_total(subject_id, combo) -> [subject_ids]
+* 选科组合枚举(subject_combination_enum)
+    * 共12种
+    * id采用二进制或运算便于判断
+* 选科组合翻译
+    * to_combo([subject_id]) -> combo_id, combo_name
+    * get_subjects_from_combo
+* 统计数据类型枚举
+    * 0-5=原始分，赋分后分数，班排，级排，市/区排
+    * 6=均分，中值，极差，标准差，平均位次，级内排名
+    * 0为特殊情况，代表数据存在考试记录表中
+* 子表类型dataclass
+    * type: “grade_rank” | “class_rank” | "subject_rank’
+    * cutoff:
+输入处理与数据整理(data_preprocessor.py, data_parsing.py)
+* excel_reader.py
+    * read_excel(fileName) -> df_raw, fileName
+* 输入字段
+    * 姓名（重名情况）
+    * 学号
+    * 选科组合
+        * 若不存在则标记为未选科
+    * 用户输入考试日期，创建人
+    * preprocess_and_save_data(df_raw, exam_name, exam_date)
+    * preprocess_updated_data(df_raw, exam_id)
+        * 不检查选科组合，不检查缺考
+        * 根据姓名查找学生记录
+        * 更新考试记录
+* 空数据，零数据，不合理数据（是未选的科目还是缺考）
+* 根据选科情况标记缺考科目
+    * process_empty_cells(df_raw)
+    * 缺考或未选科输入留空，若为0则按照0分计算
+    * Pandas表示为nan
+    * 删去未选科目的分数
+* 以下每行foreach
+* parse选科组合（字符顺序/不合理选科）
+    * parse_subject_combo(combo_string) -> combo_id
+    * 提前读取并缓存科目，选科组合枚举表
+    * 根据科目缩写数组获取科目id并排序
+    * 检查科目id数组是否在选科组合表中
+    * 最终确定科目组合id
+* parse学号（可能是班内，校内学号）
+    * parse_student_number(full_student_number, class_id=None, student_number=None) -> grade_level, class_id, student_number, error
+    * 五位学号检查是否符合正确格式
+    * 若有班级/班内学号信息则与五位学号对比，若不符则报错
+    * 未来或许支持用户变更学号格式（类似datetime格式？），目前不考虑
+* 确定学生记录id并维护学生信息表
+    * find_and_update_student_record(name, …) -> record_id, error?
+    * 根据姓名查找学生id（调用find_student_record_by_name)
+    * _is_record_same(old,new)
+    * 若记录内容有更新，创建新的学生记录，并尝试寻找同一个人（调用write_student_record)
+    * 若找不到则新创建person（write_person_record）
+    * 标准：若无重名，姓名相同即可，否则要求学号相同
+* foreach结束，
+* 目前仅关注班级是否存在，为避免大量数据库读写，缓存班级存在数组
+    * 维护班级信息表（若有新班级则调用write_class_record)
+* parse输入字段获取科目信息
+    * parse_score_types(field_names, grade_level, has_subject_selection) -> (map(column, {score_type,statistic_type}), subjects_included)
+    * 若只有科目名，默认为科目原始分
+    * 任何总分都认为是赋分后总分（除非未选科不赋分）
+    * 若有“赋”字则当作赋分，“原”字则当作原始分
+    * 若只有“语数英”而无其他科目缩写则为三科总分
+    * 若有“四科”或“语数英+”或“三+”或“3+”则为四科总分
+    * 若有“总分”则根据选科与年级判断为六/七/九科总分或其他情况
+    * 某些考试存在区/市排名，由用户输入
+    * 调用write_exam_subject_records维护考试信息
+* 搭建dataframe
+    * build_dataframe(df, df_raw)
+    * 每列foreach
+* 数据检查
+    * validate_data(df)
+    * 选科是否符合班级限制？（目前不判断）
+    * 选科数量是否过多？
+    * _validate_selected_subject(student_id, df)
+    * 暂不检查人数是否符合person表
+* 多余列暂时无需处理（性别等）
+* 进阶：用AI判断各列对应字段（暂时不考虑）
+* 生成考试信息记录
+    * 根据大部分学生学号确定年级编号
+    * determine_grade_level(grade_levels) -> grade_level, error
+    * generate_exam_record(grade_level, exam_date, exam_name) -> exam_record
+    * 调用write_exam_record
+* 调用write_grade_records，完成考试信息录入
+数据库写入/修改模块(database_writer.py)
+* 不允许并行写入
+    * open_database(cohort_id) -> success
+    * is_avaliable() -> 若正在写入则返回false让下一个
+    * close_database()（写在finally）
+    * 所有操作，若数据库未打开则返回错误
+* 按成绩记录插入数据库
+    * write_grade_and_statistic_records(df)
+    * _write_grade_record(exam_id, student_record_id, score_type, grade)
+    * _write_statistic_record(exam_id, student_record_id, score_type, statistic_type, value) 
+* 插入考试-科目连接表
+    * write_exam_subject_records(exam_id, [subject_included])
+* 维护班级信息表
+    * write_class_records
+    * _write_class_record(class_id, class_name=None)
+* 维护两个学生表
+    * write_student_record(student_record)
+    * write_person_record(name)
+* 查看与修改考试数据
+    * write_exam_record(exam_record)
+    * 单科分数修改
+    * overwrite_grade_record(id, score_type, statistic_type)
+    * 补充/覆写考试记录（重新导入文件）
+    * 修改考试信息
+    * update_exam_record(record_id, new_exam_record)
+数据库读取模块(database_reading.py)
+* 读取所有届名与id
+* 用户操作
+    * read_all_user_data() -> [user_data]
+    * create_user(user)
+        * 不允许重复用户名
+    * remove_user(user_uuid)
+    * get_user_data_by_username(username) -> UserData?
+* 以下为api所需功能（返回json）
+* 读取学生/班级信息
+    * read_classes_students(cohort_id) -> {classes: [{students:[{student_id, student_name]}]}
+* 读取考试信息
+    * lookup_exam_records(cohort_id)
+* 读取某学生几场考试信息
+    * read_student_trend(student_name, score_type, statistic_type, [exam_id])
+    * 返回[{exam_id:,value:}]
+* 以下为数据统计所需功能（返回df）
+* 读取一场考试所有信息
+    * read_exam_data(exam_id) -> df, exam_record
+    * 所有未选科目标记为nan
+    * df包括学生记录id，选科id，班级id
+    * 暂时不读统计数据信息
+* 读取统计数据信息
+    * read_statistics_data(exam_id) -> df
+* 在学生记录表中查询选科信息，班级与学号
+    * read_student_record(record_id) -> student_record
+    * find_student_record_by_name(name) -> student_record | None
+* 查询一个学生所有考试信息
+    * get_student_trend_data(student_id, [exam_id]) -> df
+数据统计模块(data_analysis.py)
+* 统计模块输入和输出都是pandas表
+    * 每场考试输出年级、班级、缺考三个表
+    * 此处大部分函数都是整列输出
+    * 主函数read_and_analyze_data(cohort_id, exam_id)
+        * 调用read_exam_data获取df以及exam_record
+        * 调用populate_all_totals
+        * 调用populate_cohort_statistics更新df
+        * 其中总分部分使用_rank_total_with_tiebreaker
+        * 调用read_statistics_data
+        * 调用update_user_provided_statistics
+        * 调用_generate_class_statistics
+        * 返回df, df_class, df_absence
+* 先计算总分：_populate_all_totals(df, grade_level, has_selection) -> df, df_absence
+    * 按照选科情况逐列求三科，四科，六科/总分和
+    * 未选科则求三科，3+物，3+历，总分和
+    * 初中则求三科，七科和
+    * 先按行遍历，每行filter后求和
+    * _filter_row_by_score_type_combo(df, score_type) -> [bool]
+    * 注意：求和时但凡有一项缺考，则总分也为nan，并将这一行加入缺考统计表
+* 年级统计数据（一次性全部计算完）：_populate_cohort_statistics(df)
+    * 班排名（注意选考科目，选考人数与班级总人数不同）
+    * _filter_by_class(df, class_id)
+    * _find_rank(df, filter, score_type) -> [int]
+    * 选考科目赋分后成绩（若已选科，支持赋分算法替换，若已提供则不计算）
+    * _find_normalized_score(df, filter, subject_id)
+    * 选考科目赋分等级（仅和赋分分数有关，一般是直接阈值划分）
+    * _find_normalized_letter_grade(…)
+    * 校排名
+        * 若未选科，则三科在全级进行，否则在在文理团体内排名
+        * 语数英+物/历在对应团体内排名
+        * _filter_by_subject(df, subject_id) -> [boolean]
+        * 六科总分（赋分后）在文理团体内排名
+        * 其他各科总分在所有已选科团体内排名
+        * （若存在）各科，三科，四科，六科区排名（直接在读取阶段获取）
+        * （若存在）各科，三科，四科，六科市排名
+        * 若未选科：计算三科，3+物与3+历，九科的统计数据
+* 处理用户提供的统计数据
+    * update_user_provided_statistics(df, df_stats)
+    * 所有所需数据先计算（区/市排名无法计算除外）
+    * 根据考试id和统计数据类型id查统计数据表，如果有对应记录则覆盖
+* 总分并列排名规则
+    * _rank_total_with_tiebreaker(df, filter) -> [int]
+    * 使用sort_key = (df[Subjects.CHINESE] + df[Subjects.MATH], …)
+    * 其他情况下存在并列则排名并列
+    * 有选科时，总分并列按以下优先级依次比较：
+    * 语文与数学两科成绩之和‌。
+    * 语文或数学单科最高成绩‌。
+    * 外语单科成绩‌。
+    * 首选科目（物理/历史）单科成绩‌。
+    * 再选科目中单科最高成绩‌。
+    * 再选科目中单科次高成绩‌。
+* 班级整体（每行代表一个班）:_generate_class_statistic(df) -> df_class
+    * 所有数据针对各科（选考科目赋分前/后），四科，六科
+    * 根据df统计班内人数并生成df_class前两列
+    * foreach(score_type, class_id)
+    * 均分，中值，极差，标准差
+    * _find_statistics(df, filter, score_type, statistic_id) -> value
+    * 平均位次（年级排名的平均值）
+    * 在年级中的排名
+    * _find_rank_in_cohort(df, class_id)
+    * 顺带生成年级整体(filter=[true])
+    * 年级整体中，
+    * 注意有些班只有其中几种选科组合，如果因为未选科整列缺失则不在此显示
+    * _remove_empty_classwise_colomns(df)
+* 生成成绩分段统计表
+* 趋势
+    * generate_trend_table([exam_id], [student_id])
+    * 调用get_student
+    * 选择几次考试进行分析
+    * 可分析分数/排名趋势
+    * 若某次考试记录缺失（因为转科/转学/缺考等）则直接忽略
+    * 调用get
+* 缺考计算
+    * 计算总分时，若相关科目有缺考，则总分为缺考，若无关科目缺考则正常输出总分
+    * 计算平均分等统计数据时跳过缺考学生
+Excel表生成（excel_sheet_generating.py)
+* 使用openpyxl
+* 信息格式化（data_formatting.py）
+    * populate_formatted_student_info(df)
+    * 重新生成学号（若需要）
+    * _generate_full_student_number(grade_level,…)
+    * 生成班级名（x班）
+    * 正确数据类型：排名整数，成绩一位小数，统计数据2位小数
+    * 重新生成选科组合字符串，科目字符串_generate_combo_string(combo_id)
+* 可以指定需要哪些字段
+    * 全部为空的字段不展示
+    * 表头标红
+* 年级大表（一场考试一张表）generate_cohort_sheet(df) -> ws
+    * 额外信息：考试名，届次，日期
+    * 行：学生，按学号排序
+    * 列：姓名，班级，学号，选课组合（若有），（科目名，总分类型）｜（分数，班排，级排，市/区排）
+* 排名表generate_ranked_sheet(sort_by:ScoreType, filter, cutoff=0)
+    * 总分/部分总分/各科
+    * 全级/班内
+    * 可指定输出前x名
+* 班级数据统计表generate_class_sheet(df_class)
+    * 行：（科目，总分类型）｜（年级，班级），按班级排序
+    * 列：班名，人数，均分，在年级中排名，中值，平均位次，标准差，最高，最低，极差，前20%数，后20%数
+* 缺考统计表generate
+    * 列：姓名，班级，5位学号，9科分数（不选则留空，缺考则标记）
+* 学生成绩档案（一个学生一张表）
+    * 额外信息：学生信息，选科组合（最新）
+    * 行：（考试科目，总分类型）｜（分数，班排，级排，市/区排）
+    * 列：考试名
+    * 只输出已选的科目及存在的统计数据
+Excel文件整理(excel_assembling.py)
+* 按考试输出
+    * generate_excel_file(df, [included_subsheets])
+    * 年级总表（按学号排序）
+    * 班级统计数据表
+    * 缺考信息表
+    * 成绩分段统计表
+    * 以下为可选数据表，都是年级总表的重排或子表
+    * 年级总分排名表（三科，四科，全科总分横向堆叠，每部分都重新展示学生信息）
+        * (sort_by:Subjects.TOTAL3, filter:None)
+    * 年级各科排名表（每科横向堆叠）
+        * (sort_by:Subjects.CHINESE…, filter:_filter_by_subject)
+    * 各班排名表（纵向堆叠，按总分排序）
+        * (sort_by: Subjects.TOTAL6, filter:_filter_by_class)
+* 学生成绩档案输出
+    * 可以单独输出某个学生，也可以每个班输出一份
+    * 每个数据表是一个学生
+成绩趋势线上查看
+    * 可选择全班/一个/几个学生对比分析
+    * 折线图展示（用什么库？）
+
+前端架构
+* 所有信息展示元素都用metadata储存一个内部id
+* 起始页
+    * 若未登录则统一重定向到登录页
+    * 登录页
+    * 若未选届次或刚登录后来到届次选择页
+    * 届次选择页
+    * 若已登录，根页面到考试汇总页面
+* 页眉
+    * 右上角：用户名，当前届次
+    * 退出登录按钮，重选届次按钮
+* 主菜单：
+    * 查看所有考试记录
+        * 修改考试数据
+        * 导出考试数据
+    * 考试导入
+    * 成绩趋势查询
+* 考试汇总页面
+    * 新建考试按钮（导航到创建考试页面）
+    * 列表显示：考试名，开始日期，创建人，修改日期
+    * 列表按钮：删除（弹出警告），查看/修改，导出数据
+* 查看/修改考试数据页面
+    * 导入文件按钮
+    * 保存数据按钮
+    * 可视化表格
+* 导出考试数据页面
+    * 选择所需子表
+    * 导出按钮
+    * 点按导出后的进度条
+* 新建并导入考试页面
+    * 输入考试时间
+    * 输入考试名（默认值即文件名）
+    * 导入文件按钮
+    * 错误展示文本框
+* 成绩趋势查询页面
+    * 左边栏：
+        * 上方：选择班级，学生
+        * 下方：Tabulator选择几场考试，全选按钮
+    * 上边栏
+        * 选择所需科目/总分
+        * 选择统计数据类型（赋分，班/级/市/区排）
+        * 选择可视化方式（折线/六边形）
+        * radio-button选择科目/总分（根据已选择学生更改选项）
+    * 对于每个学生：
+        * 趋势折线图（每科）
+        * 六边形统计图（相对于这几场考试的年级平均）
+* 系统管理页面
+    * 添加或删除用户
+* 未来扩展功能：
+    * 便利地替换赋分代码？
+
+Tech Stack
+* Backend
+    * Python, FastAPI
+    * sqlite, extendable to Postgre
+    * Pandas (Excel read & write)
+* Frontend
+    * vanilla js + Tabulator
+    * shoelace+choices.js for ui
+
+Folder structure:
+Open312/
+├── README.md
+├── requirements.txt
+├── main.py                          # FastAPI application entry point
+├── architecture.txt                 # Current design document
+│
+├── api/                            # API layer (FastAPI routes)
+│   ├── __init__.py
+│   ├── auth_api.py                 # Authentication endpoints
+│   ├── cohorts_api.py              # Cohort management endpoints
+│   ├── lookup_api.py               # Lookup data endpoints
+│   ├── exams_api.py                # Exam management endpoints
+│   ├── admin_api.py                # Admin functionality endpoints
+│   └── progress_api.py             # Progress tracking endpoints
+│
+├── services/                       # Business logic layer
+│   ├── __init__.py
+│   ├── auth.py                     # Authentication services
+│   ├── cohorts.py                  # Cohort management services
+│   ├── exams.py                    # Exam processing services
+│   └── progress.py                 # Progress tracking services
+│
+├── database/                       # Database layer
+│   ├── __init__.py
+│   ├── database_init.py            # Database initialization
+│   ├── database_writer.py          # Database write operations
+│   ├── database_reader.py          # Database read operations
+│   └── models.py                   # Database models and dataclasses
+│
+├── data_processing/                # Data processing modules
+│   ├── __init__.py
+│   ├── excel_reader.py             # Excel file reading
+│   ├── data_preprocessor.py        # Data preprocessing
+│   ├── data_parsing.py             # Data parsing utilities
+│   └── data_analysis.py            # Statistical analysis
+│
+├── reports/                        # Report generation
+│   ├── __init__.py
+│   ├── excel_sheet_generating.py   # Excel sheet generation
+│   ├── excel_assembling.py         # Excel file assembly
+│   └── data_formatting.py          # Data formatting utilities
+│
+├── utils/                          # Utility modules
+│   ├── __init__.py
+│   ├── enums.py                    # Enumerations (ScoreType, etc.)
+│   ├── constants.py                # System constants
+│   └── helpers.py                  # Helper functions
+│
+├── static/                         # Static files for frontend
+│   ├── css/
+│   │   ├── main.css
+│   │   └── components.css
+│   ├── js/
+│   │   ├── main.js
+│   │   ├── auth.js
+│   │   ├── exams.js
+│   │   ├── trends.js
+│   │   └── utils.js
+│   └── assets/
+│       ├── images/
+│       └── icons/
+│
+├── templates/                      # HTML templates
+│   ├── index.html                  # Main application template
+│   ├── login.html                  # Login page
+│   ├── cohort_selection.html       # Cohort selection page
+│   ├── exam_list.html              # Exam list page
+│   ├── exam_detail.html            # Exam detail/edit page
+│   ├── exam_upload.html            # Exam upload page
+│   ├── export.html                 # Export page
+│   └── trends.html                 # Trends analysis page
+│
+├── uploads/                        # Temporary file uploads
+│   └── .gitkeep
+│
+├── exports/                        # Generated export files
+│   └── .gitkeep
+│
+├── data/                          # Database files
+│   ├── users.sqlite               # User database
+│   └── cohorts/                   # Cohort databases
+│       ├── 2022c.sqlite          # Example: 2022 junior high
+│       ├── 2022g.sqlite          # Example: 2022 senior high
+│       └── .gitkeep
+│
+│
+├── config/                        # Configuration files
+│   ├── __init__.py
+│   ├── settings.py               # Application settings
+│   └── logging.conf              # Logging configuration
+│
+├── docs/                         # Documentation
+│   ├── api.md                    # API documentation
+│   ├── database_schema.md        # Database schema documentation
+│   └── user_guide.md            # User guide
+│
+└── scripts/                      # Utility scripts
+    ├── init_db.py               # Database initialization script
+    ├── create_admin.py          # Admin user creation script
+    └── backup_data.py           # Data backup script

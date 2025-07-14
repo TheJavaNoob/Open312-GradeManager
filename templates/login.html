@@ -1,0 +1,97 @@
+<!--
+Instruction:
+- Write a simple login page using Shoelace, everything is in Chinese.
+- The page should extend a base template and include a title block.
+- The page should include a username and password field, a login button.
+- After a successful login, the user should be redirected to /
+- The login endpoint is /login, request format is {"username": "your_username", "password": "your_password"}.
+- The response should be a JSON object with a "message" field as well as cookies.
+-->
+
+{% extends "base.html" %}
+
+{% block title %}登录 - Open312成绩管理系统{% endblock %}
+
+{% block page_title %}广州七中成绩管理系统{% endblock %}
+
+{% block head %}
+    <style>
+        form{
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        h2 {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .form-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: row;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .form-row label {
+            min-width: 5em;
+            text-align: right;
+        }
+        .form-row input {
+            flex-grow: 1;
+            margin-right: 3em;
+        }
+        form button {
+            justify-self: center;
+            max-width: 8em;
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+<div style="max-width: 450px; margin: auto; padding: 20px;">
+    <form id="login-form">
+        <h2>登录</h2>
+        <div class="form-row">
+            <label for="username">用户名：</label>
+            <input type="text" id="username" name="username" required>
+        </div>
+        <div class="form-row">
+            <label for="password">密码：</label>
+            <input type="password" id="password" name="password" required>
+        </div>
+        <div class="form-row">
+            <button type="submit" variant="primary" style="margin-top: 20px;">登录</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('login-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const data = {
+            username: document.getElementById('username').value,
+            password: document.getElementById('password').value
+        };
+        if (!data.username || !data.password) {
+            alert('用户名和密码不能为空');
+            return;
+        }
+        const response = await fetch('api/auth/login', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+        });
+        const result = await response.json();
+        if (response.ok && result.success) {
+            window.location.href = '/';
+        } else {
+            alert(result.error || '登录失败，请重试');
+        }
+    });
+</script>
+{% endblock %}
