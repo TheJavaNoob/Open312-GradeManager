@@ -7,6 +7,7 @@
 ## API writing guidelines
 - All endpoint functions should have suffix _api to avoid naming conflicts.
 - Define new request dataclasses in models/{module}_models.py. If not referenced as context, define them in the same file as the endpoint function and I will move them later.
+- When writing endpoints that require authentication, use require_session from api/auth_api.py and get_current_user(session_id) from services/auth.py if needed.
 - Handle exceptions in the API layer and return appropriate HTTP responses.
 - When passing date/time values, use ISO 8601 format
 

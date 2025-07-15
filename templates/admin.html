@@ -16,34 +16,7 @@
         width: 100%;
         margin: 20px 0;
     }
-    .form-row button {
-        min-width: 6em;
-        margin: 10px 2px 0 0;
-        padding: 10px 10px;
-    }
-    .modal-backdrop {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        background-color: rgba(0, 0, 0, 0.5);
-        display: flex;
-        justify-content: center;
-        align-items: center;
-    }
-    .modal {
-        background-color: white;
-        padding: 20px;
-        border-radius: 10px;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-        width: 100%;
-        max-width: 500px;
-    }
-    .modal h2 {
-        margin-top: 0;
-        text-align: center;
-    }
+    
     #add-cohort-modal input, select{ 
         margin: 0;
         flex-grow: 1;
@@ -54,11 +27,7 @@
     #add-cohort-modal label {
         min-width: 0;
     }
-    .form-row p{
-        text-align: center;
-        color: red;
-        margin-top: 20px;
-    }
+    
 </style>
 
  {% endblock %}
@@ -75,7 +44,7 @@
         <button onclick="javascript:addCohort()">添加届次</button>
     </div>
     <table id="cohorts-table"></table>
-    <p id="no-cohorts-message" style="display: none;">暂无可用届次，请添加。</p>
+    <p id="no-cohorts-message" class="error-text" style="display: none;">暂无可用届次，请添加。</p>
 </div>
 
 
@@ -134,6 +103,8 @@
 <script>
     var users_table = null;
     var cohorts_table = null;
+    var totalUsers = 0;
+    
     function updateUsersTableData() {
         fetch('/api/admin/get_users', {
             method: 'POST',
@@ -144,6 +115,7 @@
         .then(response => response.json())
         .then(data => {
             if (data && Array.isArray(data)) {
+                totalUsers = data.length;
                 users_table.setData(data.map(user => ({
                     username: user.username,
                     role: user.role,
@@ -235,7 +207,7 @@
                 updateUsersTableData();
                 document.querySelector('.modal-backdrop').style.display = 'none';
             } else {
-                alert(result.error || '添加用户失败，请重试');
+                alert(result.detail || '添加用户失败，请重试');
             }
         };
     }
@@ -298,6 +270,9 @@
     document.addEventListener("DOMContentLoaded", function () {
         // Get user data from the server
         var deleteUserButton = function (cell) {
+            if (totalUsers <= 1) {
+                return '';
+            }
             var username = cell.getData().username;
             return `<button class="table-btn" onclick="deleteUser('${username}')">删除</button>`;
         };

@@ -97,7 +97,7 @@ async def exam_list_page(request: Request):
         return auth_result
     
     current_user, current_cohort = auth_result
-    return templates.TemplateResponse("exam_list.html", {
+    return templates.TemplateResponse("exams.html", {
         "request": request,
         "current_user": current_user,
         "current_cohort": current_cohort

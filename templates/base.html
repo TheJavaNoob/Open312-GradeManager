@@ -117,9 +117,33 @@
             flex-grow: 1;
             margin-right: 3em;
         }
-        form button {
-            justify-self: center;
-            max-width: 8em;
+        .form-row button {
+            min-width: 6em;
+            margin: 10px 2px 0 0;
+            padding: 10px 10px;
+        }
+        .modal-backdrop {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal {
+            background-color: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 500px;
+        }
+        .modal h2 {
+            margin-top: 0;
+            text-align: center;
         }
 
         button{
@@ -144,6 +168,17 @@
             border: 1px solid #ccc;
             border-radius: 5px;
             box-sizing: border-box;
+        }
+
+        select {
+            height: 40px;
+            background-color: #fff;
+        }
+
+        .error-text {
+            text-align: center;
+            color: red;
+            margin-top: 20px;
         }
     </style>
     {% block head %}{% endblock %}
@@ -172,7 +207,7 @@
                     <span>当前届次：{{ current_cohort.name }}</span>
                     {% endif %}
                     <a href="javascript:logout()">退出登录</a>
-                    <a href="/reselect_cohort">重选届次</a>
+                    <a href="/cohorts">重选届次</a>
                 </div>
                 {% endif %}
             </nav>

@@ -14,7 +14,6 @@ class RemoveCohortRequest(BaseModel):
     cohort_id: str
 
 class SelectCohortRequest(BaseModel):
-    username: str
     cohort_id: str
 
 class GetCurrentCohortRequest(BaseModel):
