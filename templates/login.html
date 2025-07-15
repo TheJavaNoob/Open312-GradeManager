@@ -25,26 +25,7 @@ Instruction:
             text-align: center;
             margin-bottom: 20px;
         }
-        .form-row {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-direction: row;
-            gap: 10px;
-            margin-bottom: 10px;
-        }
-        .form-row label {
-            min-width: 5em;
-            text-align: right;
-        }
-        .form-row input {
-            flex-grow: 1;
-            margin-right: 3em;
-        }
-        form button {
-            justify-self: center;
-            max-width: 8em;
-        }
+        
     </style>
 {% endblock %}
 
@@ -87,7 +68,7 @@ Instruction:
             body: JSON.stringify(data)
         });
         const result = await response.json();
-        if (response.ok && result.success) {
+        if (response.ok) {
             window.location.href = '/';
         } else {
             alert(result.error || '登录失败，请重试');

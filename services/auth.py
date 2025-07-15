@@ -66,7 +66,6 @@ def _verify_session_token(session_id: str) -> bool:
     Verify session token - core session verification function
     Returns success status
     """
-    print(f"Verifying session ID: {session_id} among {sessions.keys()}")
     if not session_id or session_id not in sessions:
         return False
     
@@ -88,7 +87,7 @@ def login(username: str, password: str) -> LoginResponse:
         password: User's password
         
     Returns:
-        LoginResponse dataclass containing success status, session_id, and user info or error message
+        LoginResponse dataclass containing session_id, username, role, and expires_at
     """
     global sessions
     
@@ -125,14 +124,11 @@ def login(username: str, password: str) -> LoginResponse:
     # TODO: Update last_login in database
     
     return LoginResponse(
-        success=True,
         session_id=session_id,
         username=user_data.username,
         role=user_data.role.value,
         expires_at=expires_at.isoformat()
     )
-        
-
 
 def logout(session_id: str) -> LogoutResponse:
     """
@@ -142,19 +138,15 @@ def logout(session_id: str) -> LogoutResponse:
         session_id: Session ID to logout
         
     Returns:
-        LogoutResponse dataclass containing success status and message
+        LogoutResponse dataclass containing message
     """
     global sessions
     
     if session_id in sessions:
         del sessions[session_id]
-        return LogoutResponse(
-            success=True,
-            message="成功登出"
-        )
+        return LogoutResponse(message="成功登出")
     else:
         raise ValueError("会话未找到")
-
 
 def get_current_user(session_id: str) -> CurrentUserResponse:
     """
@@ -165,7 +157,7 @@ def get_current_user(session_id: str) -> CurrentUserResponse:
         session_id: Session ID
         
     Returns:
-        CurrentUserResponse dataclass containing user information or error
+        CurrentUserResponse dataclass containing user information
     """
     if not _verify_session_token(session_id):
         raise ValueError("无效或过期的会话")
@@ -173,7 +165,6 @@ def get_current_user(session_id: str) -> CurrentUserResponse:
     session = sessions[session_id]
     
     return CurrentUserResponse(
-        success=True,
         username=session.username,
         role=session.role.value,
         user_uuid=session.user_uuid,
@@ -232,7 +223,6 @@ def get_all_active_sessions() -> AdminSessionsResponse:
         session_list.append(session_info)
     
     return AdminSessionsResponse(
-        success=True,
         sessions=session_list,
         session_count=len(session_list)
     )

@@ -7,8 +7,15 @@ Instructions:
 - Use UserData and UserRole from models/auth_models.
 - In get_all_users, return a list of UserData, but with passwords removed.
 - Use auth/hash_password(password, salt) for password hashing.
-- Define response models for add_user and remove_user, handle errors appropriately.
+- Define response models for add_user and remove_user.
 - Call database_reading.py for database operations.
+
+## Cohort addition and removal
+- Use the Cohort dataclass from models/cohort_models.py.
+- Use database_management.py for adding and removing cohorts.
+- Define response models for add_cohort and remove_cohort, pass errors to the api layer.
+- Existence checks for cohorts should be done in the database_reading functions, a value error should be raised if the cohort already exists or does not exist.
+- All errors should be handled by the caller
 - Do not remove these instructions.
 """
 
@@ -17,13 +24,15 @@ from typing import List, Optional
 from datetime import datetime
 from dataclasses import dataclass
 
-from models.auth_models import UserData, UserRole, AddUserResponse, RemoveUserResponse
+from models.auth_models import UserData, UserRole, AddUserResponse
+from models.cohort_models import Cohort
 from database.database_reading import (
     read_all_user_data,
     create_user,
-    remove_user as db_remove_user,
+    remove_user_by_username as db_remove_user,
     get_user_data_by_username
 )
+from database.database_management import add_cohort_database, remove_cohort_database
 from services.auth import hash_password
 
 
@@ -37,7 +46,7 @@ def add_user(username: str, password: str, role: UserRole = UserRole.USER) -> Ad
         role (UserRole): Role for the new user (default: USER)
         
     Returns:
-        AddUserResponse: Response with success status and details
+        AddUserResponse: Response with user UUID
     """
     # Hash the password
     password_salt = uuid.uuid4().hex  # Generate a random salt
@@ -60,35 +69,18 @@ def add_user(username: str, password: str, role: UserRole = UserRole.USER) -> Ad
     create_user(user_data)
     # ValueError will be raised if username already exists
     
-    return AddUserResponse(
-        success=True,
-        message=f"用户 '{username}' 创建成功",
-        user_uuid=user_uuid
-    )
+    return AddUserResponse(user_uuid=user_uuid)
 
 
-def remove_user(username: str) -> RemoveUserResponse:
+def remove_user(username: str) -> None:
     """
     Remove a user from the system by username.
     
     Args:
         username (str): Username of the user to remove
-        
-    Returns:
-        RemoveUserResponse: Response with success status and details
     """
-    # Get user data to find UUID
-    user_data = get_user_data_by_username(username)
-    if not user_data:
-        raise ValueError(f"用户 '{username}' 不存在")
-    
-    # Remove user by UUID
-    db_remove_user(user_data.uuid)
-    
-    return RemoveUserResponse(
-        success=True,
-        message=f"用户 '{username}' 删除成功"
-    )
+    # Remove user by username, will raise ValueError if user does not exist
+    db_remove_user(username)
 
 
 def get_all_users() -> List[UserData]:
@@ -114,3 +106,5 @@ def get_all_users() -> List[UserData]:
         safe_users.append(safe_user)
     
     return safe_users
+
+

@@ -72,3 +72,48 @@ def init_users_database():
         
     finally:
         conn.close()
+
+"""
+If the data/cohorts/<cohort_id>.sqlite does not exist, this function will create it.
+"""
+def init_cohort_database(cohort_id:str, cohort_name: str):
+    """Initialize the cohort database with required tables."""
+    
+    # Ensure data directory exists
+    data_dir = "data/cohorts"
+    if not os.path.exists(data_dir):
+        os.makedirs(data_dir)
+    
+    db_path = os.path.join(data_dir, f"{cohort_id}.sqlite")
+    
+    # Only create if database doesn't exist
+    if os.path.exists(db_path):
+        return
+    
+    # Create database connection
+    conn = sqlite3.connect(db_path)
+    cursor = conn.cursor()
+    
+    try:
+        # Create cohorts table (example structure)
+        cursor.execute("""
+            CREATE TABLE cohorts (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL
+            )
+        """)
+        
+        # Insert initial cohort data
+        cursor.execute("""
+            INSERT INTO cohorts (id, name)
+            VALUES (?, ?)
+        """, (cohort_id, cohort_name))
+        
+        print(f"Initialized cohort database for {cohort_id}.")
+        
+        # Commit changes
+        conn.commit()
+        
+    finally:
+        conn.close()
+    

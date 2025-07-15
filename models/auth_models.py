@@ -46,36 +46,24 @@ class AddUserRequest:
     password: str
     role: UserRole = UserRole.USER
 
-@dataclass
-class RemoveUserRequest:
-    username: str
-
 # Response Models
 @dataclass
 class LoginResponse:
-    success: bool
-    session_id: Optional[str] = None
-    username: Optional[str] = None
-    role: Optional[str] = None
-    expires_at: Optional[str] = None
-    error: Optional[str] = None
-
+    session_id: str
+    username: str
+    role: str
+    expires_at: str
 
 @dataclass
 class LogoutResponse:
-    success: bool
-    message: Optional[str] = None
-    error: Optional[str] = None
-
+    message: str
 
 @dataclass
 class CurrentUserResponse:
-    success: bool
-    username: Optional[str] = None
-    role: Optional[str] = None
-    user_uuid: Optional[str] = None
-    last_activity: Optional[str] = None
-    error: Optional[str] = None
+    username: str
+    role: str
+    user_uuid: str
+    last_activity: str
 
 
 @dataclass
@@ -96,23 +84,10 @@ class SessionInfoResponse:
 
 @dataclass
 class AdminSessionsResponse:
-    success: bool
-    sessions: Optional[List[SessionInfoResponse]] = None
-    session_count: Optional[int] = None
-    error: Optional[str] = None
+    sessions: List[SessionInfoResponse]
+    session_count: int
     
 @dataclass
 class AddUserResponse:
     """Response model for add_user operation"""
-    success: bool
-    message: Optional[str] = None
-    error: Optional[str] = None
-    user_uuid: Optional[str] = None
-
-
-@dataclass
-class RemoveUserResponse:
-    """Response model for remove_user operation"""
-    success: bool
-    message: Optional[str] = None
-    error: Optional[str] = None
+    user_uuid: str

@@ -5,6 +5,7 @@ Instructions:
 - Add _api suffix to function names to avoid naming conflicts
 - Use auth.py for verification
 - Use auth_api.py for session id extraction and requirement
+- The service functions will raise different exceptions, handle them appropriately and set the correct HTTP status codes.
 - Do not remove these instructions.
 """
 
@@ -13,18 +14,26 @@ from urllib import response
 from fastapi import APIRouter, Depends, HTTPException, Header, Cookie
 from typing import List
 from dataclasses import dataclass
+from pydantic import BaseModel
 
 from matplotlib.tri import TriAnalyzer
 
 from models.auth_models import (
-    UserData, UserRole, AddUserRequest, RemoveUserRequest,
-    AddUserResponse, RemoveUserResponse, AdminSessionsResponse
+    UserData, UserRole, AddUserRequest,
+    AddUserResponse, AdminSessionsResponse
 )
-from services.admin import add_user, remove_user, get_all_users
+from models.cohort_models import (
+    AddCohortRequest, RemoveCohortRequest
+)
+from services.admin import (
+    add_user, remove_user, get_all_users,
+)
+from services.cohorts import add_cohort, remove_cohort
 from services.auth import get_all_active_sessions, get_session_count, is_admin
 from api.auth_api import require_session
 
 admin_router = APIRouter(prefix="/admin", tags=["admin"])
+
 
 def require_admin(authorization: str = Header(None), session_id: str = Cookie(None)) -> str:
     """Dependency to require admin role"""
@@ -35,7 +44,7 @@ def require_admin(authorization: str = Header(None), session_id: str = Cookie(No
     
     return session_id_value
 
-@admin_router.post("/users", response_model=AddUserResponse)
+@admin_router.post("/add_user", response_model=AddUserResponse)
 async def add_user_api(request: AddUserRequest, session_id: str = Depends(require_admin)) -> AddUserResponse:
     """Add a new user (admin only)"""
     try:
@@ -47,18 +56,16 @@ async def add_user_api(request: AddUserRequest, session_id: str = Depends(requir
     
     return response
 
-@admin_router.delete("/users", response_model=RemoveUserResponse)
-async def remove_user_api(request: RemoveUserRequest, session_id: str = Depends(require_admin)) -> RemoveUserResponse:
+@admin_router.delete("/users/{username}")
+async def remove_user_api(username: str, session_id: str = Depends(require_admin)) -> dict:
     """Remove a user (admin only)"""
     try:
-        response = remove_user(request.username)
+        remove_user(username)
+        return {"message": f"用户 '{username}' 删除成功"}
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"删除用户时发生错误")
-
-    return response
-
 
 @admin_router.post("/get_users", response_model=List[UserData])
 async def get_all_users_api(session_id: str = Depends(require_admin)) -> List[UserData]:
@@ -79,4 +86,26 @@ async def get_admin_sessions_api(session_id: str = Depends(require_admin)) -> Ad
 async def get_session_count_api(session_id: str = Depends(require_admin)) -> dict:
     """Get number of active sessions (admin only)"""
     count = get_session_count()
-    return {"success": True, "count": count}
+    return {"count": count}
+
+@admin_router.post("/add_cohort")
+async def add_cohort_api(request: AddCohortRequest, session_id: str = Depends(require_admin)):
+    """Add a new cohort (admin only)"""
+    try:
+        add_cohort(request.cohort_id, request.cohort_name)
+        return {"message": "成功添加届次"}
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail="创建届次时发生错误")
+
+@admin_router.delete("/cohorts")
+async def remove_cohort_api(request: RemoveCohortRequest, session_id: str = Depends(require_admin)) -> dict:
+    """Remove a cohort (admin only)"""
+    try:
+        remove_cohort(request.cohort_id)
+        return {"message": "届次删除成功"}
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail="删除届次时发生错误")

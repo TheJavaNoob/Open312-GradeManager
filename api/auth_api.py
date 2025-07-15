@@ -60,22 +60,20 @@ async def login_api(request: LoginRequest, response: Response) -> LoginResponse:
     try:
         result = login(request.username, request.password)
         # Set session cookie if login successful
-        if result.session_id:
-            response.set_cookie(
-                key="session_id",
-                value=result.session_id,
-                httponly=True,
-                secure=False,
-                samesite="lax",
-                max_age= 3600 * 24,
-                path="/"
-            )
+        response.set_cookie(
+            key="session_id",
+            value=result.session_id,
+            httponly=True,
+            secure=False,
+            samesite="lax",
+            max_age= 3600 * 24,
+            path="/"
+        )
+        return result
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"登录时发生错误")
-    
-    return result
 
 
 @auth_router.post("/logout", response_model=LogoutResponse)

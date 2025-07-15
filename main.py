@@ -21,10 +21,6 @@ from contextlib import asynccontextmanager
 from typing import Optional
 
 
-# Import API routers
-from static_router import router as static_router
-from api.auth_api import auth_router
-
 # Import services
 from services.auth import get_current_user
 from database.database_init import init_users_database
@@ -76,8 +72,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Import API routers
+from static_router import router as static_router
+from api.auth_api import auth_router
+from api.admin_api import admin_router
+from api.cohorts_api import cohorts_router
 # Include API routers
 app.include_router(auth_router, prefix="/api")
+app.include_router(admin_router, prefix="/api")
+app.include_router(cohorts_router, prefix="/api")
 app.include_router(static_router)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 

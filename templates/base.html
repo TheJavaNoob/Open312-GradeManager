@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Open312成绩管理系统{% endblock %}</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/water.css@2/out/light.css">
+    <!-- <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/water.css@2/out/light.css"> -->
     <style>
         *{
             font-family: Arial, sans-serif;
@@ -95,7 +95,56 @@
             color: #666;
             font-size: 14px;
         }
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            max-width: 500px;
+            margin: auto;
+        }
+        .form-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: row;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .form-row label {
+            min-width: 5em;
+            text-align: right;
+        }
+        .form-row input, select {
+            flex-grow: 1;
+            margin-right: 3em;
+        }
+        form button {
+            justify-self: center;
+            max-width: 8em;
+        }
 
+        button{
+            background-color: #ccc;
+            transition: background-color 0.2s ease;
+            border: none;
+            cursor: pointer;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        button:hover {
+            transition: background-color 0.2s ease;
+            background-color: #9b9b9b;
+        } 
+
+        input[type="text"],
+        input[type="password"],
+        select {
+            width: 100%;
+            padding: 5px;
+            font-size: 15px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            box-sizing: border-box;
+        }
     </style>
     {% block head %}{% endblock %}
 </head>
@@ -149,7 +198,7 @@
                     'Content-Type': 'application/json'
                 }
             });
-            if (response.ok && response.json().success) {
+            if (response.ok) {
                 window.location.href = '/login';
             } else {
                 alert('登出失败，请重试');

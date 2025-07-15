@@ -93,7 +93,7 @@ def create_user(user: UserData) -> None:
         conn.close()
 
 
-def remove_user(user_uuid: str) -> None:
+def remove_user_by_username(username: str) -> None:
     """
     Remove a user from the database by UUID.
 
@@ -102,9 +102,11 @@ def remove_user(user_uuid: str) -> None:
     """
     conn = _get_users_db_connection()
     cursor = conn.cursor()
-
+    print(f"Removing user with username: {username}")
     try:
-        cursor.execute("DELETE FROM users WHERE uuid = ?", (user_uuid,))
+        cursor.execute("DELETE FROM users WHERE username = ?", (username,))
+        if cursor.rowcount == 0:
+            raise ValueError(f"用户 '{username}' 不存在")
         conn.commit()
     finally:
         conn.close()
@@ -140,6 +142,36 @@ def get_user_data_by_username(username: str) -> Optional[UserData]:
                 created_at=datetime.fromisoformat(row[5]) if row[5] else None,
             )
 
+        return None
+    finally:
+        conn.close()
+        
+def read_cohort_name_by_id(cohort_id: str) -> Optional[str]:
+    """
+    Get the name of a cohort by its ID.
+
+    Args:
+        cohort_id (str): The unique identifier for the cohort
+
+    Returns:
+        Optional[str]: The name of the cohort if found, None otherwise
+    """
+    db_path = os.path.join("data", "cohorts", f"{cohort_id}.sqlite")
+    
+    if not os.path.exists(db_path):
+        print(f"Cohort database for ID '{cohort_id}' does not exist.")
+        return None
+    
+    conn = sqlite3.connect(db_path)
+    cursor = conn.cursor()
+
+    try:
+        cursor.execute("SELECT name FROM cohorts WHERE id = ?", (cohort_id,))
+        row = cursor.fetchone()
+        
+        if row:
+            return row[0]
+        
         return None
     finally:
         conn.close()

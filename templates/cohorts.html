@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}选择届次{% endblock %}
+
+{%block head %}
+<script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css">
+<style>
+    h2 {
+        text-align: center;
+    }
+    .main-content p {
+        text-align: center;
+        color: red;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="main-content">
+    <h2>选择届次</h2>
+    <select id="cohort-select" class="">
+        {% for cohort in cohorts %}
+            <option value="{{ cohort.id }}">{{ cohort.name }}</option>
+        {% endfor %}
+    </select>
+    {% if not cohorts %}
+        <p>没有可用的届次，请联系管理员在系统管理页面添加届次</p>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const cohortSelect = document.getElementById('cohort-select');
+        const choices = new Choices(cohortSelect, {
+            searchEnabled: true,
+            itemSelectText: '',
+        });
+
+        cohortSelect.addEventListener('change', function () {
+            const selectedCohortId = this.value;
+            if (selectedCohortId) {
+                window.location.href = `/cohorts/${selectedCohortId}`;
+            }
+        });
+    });
+</script>
+{% endblock %}

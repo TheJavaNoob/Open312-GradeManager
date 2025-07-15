@@ -2,26 +2,335 @@
 
 {% block title %}系统管理{% endblock %}
 
-{% block content %}
-<div style="display:flex; justify-content: center;">
-    <table id="users-table"></table>
+{%block head %}
+<script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css">
+<link href="https://unpkg.com/tabulator-tables@6.3.1/dist/css/tabulator.min.css" rel="stylesheet">
+ <script type="text/javascript" src="https://unpkg.com/tabulator-tables@6.3.1/dist/js/tabulator.min.js"></script>
+<style>
+    .main-content {
+        max-width: 600px;
+    }
+    h2{
+        text-align: left;
+        width: 100%;
+        margin: 20px 0;
+    }
+    .form-row button {
+        min-width: 6em;
+        margin: 10px 2px 0 0;
+        padding: 10px 10px;
+    }
+    .modal-backdrop {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.5);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+    .modal {
+        background-color: white;
+        padding: 20px;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        width: 100%;
+        max-width: 500px;
+    }
+    .modal h2 {
+        margin-top: 0;
+        text-align: center;
+    }
+    #add-cohort-modal input, select{ 
+        margin: 0;
+        flex-grow: 1;
+    }
+    #add-cohort-modal input[type="text"]{
+        text-align: right;
+    }
+    #add-cohort-modal label {
+        min-width: 0;
+    }
+    .form-row p{
+        text-align: center;
+        color: red;
+        margin-top: 20px;
+    }
+</style>
 
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-            // Get user data from the server
-            var table = new Tabulator("#users-table", {
-                layout: "fitColumns",
-                columns: [
-                    { title: "用户名", field: "username", width: 150 },
-                    { title: "权限", field: "role", width: 150 },
-                    { title: "创建日期", field: "creation_date", width: 200 },
-                ],
-                data: list_user_data, // Assuming `list_user_data` is a JavaScript variable containing the data
-            });
-        });
-    </script>
+ {% endblock %}
+
+{% block content %}
+<div class="main-content">
+    <div class="form-row">
+        <h2 style="flex-grow: 1;">用户管理</h2>
+        <button onclick="javascript:addUser()">添加用户</button>
+    </div>
+    <table id="users-table"></table>
+    <div class="form-row">
+        <h2 style="flex-grow: 1;">届次管理</h2>
+        <button onclick="javascript:addCohort()">添加届次</button>
+    </div>
+    <table id="cohorts-table"></table>
+    <p id="no-cohorts-message" style="display: none;">暂无可用届次，请添加。</p>
+</div>
+
+
+<div class="modal-backdrop" style="display: none;" id="add-user-modal">
+    <div class="modal">
+        <div class="modal-content">
+            <h2>添加用户</h2>
+            <form id="add-user-form">
+                <div class="form-row">
+                    <label for="new-username">用户名：</label>
+                    <input type="text" id="new-username" name="username" required>
+                </div>
+                <div class="form-row">
+                    <label for="new-password">密码：</label>
+                    <input type="password" id="new-password" name="password" required>
+                </div>
+                <div class="form-row">
+                    <label for="new-role">权限：</label>
+                    <select id="new-role" name="role" required>
+                        <option value="admin">管理员</option>
+                        <option value="user">普通用户</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <button type="button" onclick="document.querySelector('.modal-backdrop').style.display='none'">取消</button>
+                    <button type="submit">添加用户</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<div class="modal-backdrop" style="display: none;" id="add-cohort-modal">
+    <div class="modal">
+        <div class="modal-content">
+            <h2>添加届次</h2>
+            <form id="add-cohort-form">
+                <div class="form-row">
+                    <input type="text" id="new-cohort-year" name="year" required>
+                    <label for="year">年</label>
+                    <select id="new-cohort-grade" name="grade" required>
+                        <option value=c">初中</option>
+                        <option value="g">高中</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <button type="button" onclick="document.querySelector('.modal-backdrop').style.display='none'">取消</button>
+                    <button type="submit">添加届次</button>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
+<script>
+    var users_table = null;
+    var cohorts_table = null;
+    function updateUsersTableData() {
+        fetch('/api/admin/get_users', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data && Array.isArray(data)) {
+                users_table.setData(data.map(user => ({
+                    username: user.username,
+                    role: user.role,
+                    created_at: new Date(user.created_at).toLocaleDateString()
+                })));
+            } else {
+                console.error('获取用户数据失败:', data);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+        });
+    }
+    function updateCohortsTableData() {
+        fetch('/api/cohorts/all', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data && Array.isArray(data)) {
+                if (data.length === 0) {
+                    document.getElementById('no-cohorts-message').style.display = 'block';
+                    document.getElementById('cohorts-table').style.display = 'none';
+                } else {
+                    document.getElementById('no-cohorts-message').style.display = 'none';
+                    document.getElementById('cohorts-table').style.display = 'block';
+                }
+                cohorts_table.setData(data);
+            } else {
+                console.error('获取届次数据失败:', data);
+                document.getElementById('no-cohorts-message').style.display = 'block';
+                document.getElementById('cohorts-table').style.display = 'none';
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+        });
+    }
+    async function deleteUser(username) {
+        if (confirm(`确定要删除用户 ${username} 吗？`)) {
+            try {
+                const response = await fetch(`/api/admin/users/${username}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                if (response.ok) {
+                    alert(`用户 ${username} 删除成功`);
+                    updateUsersTableData();
+                } else {
+                    const errorData = await response.json();
+                    alert(`删除用户失败: ${errorData.detail || '未知错误'}`);
+                }
+            } catch (error) {
+                console.error('删除用户时发生错误:', error);
+                alert('删除用户时发生错误，请稍后再试');
+            }
+        }
+    }
+    function addUser(){
+        document.querySelector('#add-user-modal').style.display = 'flex';
+        document.getElementById('add-user-form').reset();
+        document.getElementById('new-username').focus();
+        document.getElementById('add-user-form').onsubmit = async function(event) {
+            event.preventDefault();
+            const data = {
+                username: document.getElementById('new-username').value,
+                password: document.getElementById('new-password').value,
+                role: document.getElementById('new-role').value
+            };
+            if (!data.username || !data.password) {
+                alert('用户名和密码不能为空');
+                return;
+            }
+            const response = await fetch('/api/admin/add_user', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(data)
+            });
+            const result = await response.json();
+            if (response.ok) {
+                alert('用户添加成功');
+                updateUsersTableData();
+                document.querySelector('.modal-backdrop').style.display = 'none';
+            } else {
+                alert(result.error || '添加用户失败，请重试');
+            }
+        };
+    }
+    function deleteCohort(cohortId) {
+        if (confirm("确定要删除该届次吗？")) {
+            fetch(`/api/admin/cohorts/${cohortId}`, {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => {
+                if (response.ok) {
+                    alert("届次删除成功");
+                    window.location.reload();
+                } else {
+                    alert("删除届次失败，请稍后再试");
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert("删除届次时发生错误，请稍后再试");
+            });
+        }
+    }
+    function addCohort() {
+        document.querySelector('#add-cohort-modal').style.display = 'flex';
+        document.getElementById('add-cohort-form').reset();
+        document.getElementById('new-cohort-year').focus();
+        document.getElementById('add-cohort-form').onsubmit = async function(event) {
+            event.preventDefault();
+            // Check if year is a valid number
+            const year = document.getElementById('new-cohort-year').value;
+            if (!year || isNaN(year) || year < 2000 || year > 2100) {
+                alert('请输入有效的年份（2000-2100）');
+                return;
+            }
+            const cohort_id = year + document.getElementById('new-cohort-grade').value;
+            const cohortName = `${year}年${document.getElementById('new-cohort-grade').value === 'c' ? '初中' : '高中'}`;
+            const data = {
+                cohort_id: cohort_id,
+                cohort_name: cohortName
+            };
+            const response = await fetch('/api/admin/add_cohort', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(data)
+            });
+            const result = await response.json();
+            if (response.ok) {
+                alert(`${cohortName} 添加成功`);
+                window.location.reload();
+            } else {
+                alert(result.detail || '添加届次失败，请重试');
+            }
+        };
+    }
+    document.addEventListener("DOMContentLoaded", function () {
+        // Get user data from the server
+        var deleteUserButton = function (cell) {
+            var username = cell.getData().username;
+            return `<button class="table-btn" onclick="deleteUser('${username}')">删除</button>`;
+        };
+        var deleteCohortButton = function (cell) {
+            var cohortId = cell.getData().id;
+            return `<button class="table-btn" onclick="deleteCohort('${cohortId}')">删除</button>`;
+        };
+        users_table = new Tabulator("#users-table", {
+            layout: "fitColumns",
+            columns: [
+                { title: "用户名", field: "username", width: 150 },
+                { title: "权限", field: "role", width: 150 },
+                { title: "创建日期", field: "created_at", width: 200 },
+                { title: "删除", formatter: deleteUserButton, width: 100, align: "center" }
+            ]
+        });
+        updateUsersTableData();
+        cohorts_table = new Tabulator("#cohorts-table", {
+            layout: "fitColumns",
+            columns: [
+                { title: "届次ID", field: "id", width: 250 },
+                { title: "届次名称", field: "name", width: 250 },
+                { title: "操作", formatter: deleteCohortButton, width: 100, align: "center" }
+            ]
+        });
+        updateCohortsTableData();
+        document.querySelectorAll('.modal-backdrop').forEach(modal => {
+            modal.addEventListener('click', function(event) {
+                if (event.target === modal) {
+                    modal.style.display = 'none';
+                }
+            });
+        });
+    });
+</script>
 {% endblock %}

@@ -1,9 +1,11 @@
+import re
 from fastapi import APIRouter, Request
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import HTMLResponse, RedirectResponse
 from typing import Optional
 
 from services.auth import get_current_user, verify_session
+from services.cohorts import get_current_cohort, get_all_cohorts_dict
 
 # Configure templates
 templates = Jinja2Templates(directory="templates")
@@ -14,7 +16,6 @@ router = APIRouter()
 def get_session_id(request: Request) -> Optional[str]:
     authorization = request.headers.get("Authorization")
     session_id = request.cookies.get("session_id")
-    print(f"Extracting session ID from request: authorization={authorization}, session_id={session_id}")
     
     # First try to get from Authorization header
     if authorization and authorization.startswith("Bearer "):
@@ -23,14 +24,16 @@ def get_session_id(request: Request) -> Optional[str]:
     # Fallback to cookie
     return session_id
 
-def get_current_cohort(session_id: str):
-    """Mock function to get current cohort from session"""
-    # Replace with actual session management logic
-    return {"name": "2023届", "id": 1}
-    # return None
-
 def validate_auth_and_cohort(request: Request, require_cohort: bool = True):
-    """Validate authentication and optionally cohort selection"""
+    """
+    Validate authentication and optionally cohort selection
+    Args:
+        request: FastAPI request object
+        require_cohort: Whether to require a cohort selection
+    Returns:
+        Tuple of (current_user, current_cohort) if valid
+        Otherwise a RedirectResponse to the login or cohort selection page
+    """
     session_id = get_session_id(request)
     
     if not session_id or not verify_session(session_id):
@@ -45,9 +48,14 @@ def validate_auth_and_cohort(request: Request, require_cohort: bool = True):
     # Check cohort selection if required
     current_cohort = None
     if require_cohort:
-        current_cohort = get_current_cohort(session_id)
+        try:
+            current_cohort = get_current_cohort(current_user.username)
+        except ValueError:
+            # No cohort assigned, redirect to cohort selection
+            return RedirectResponse(url="/cohorts", status_code=302)
+        
         if not current_cohort:
-            return RedirectResponse(url="/cohort-selection", status_code=302)
+            return RedirectResponse(url="/cohorts", status_code=302)
     
     return current_user, current_cohort
 
@@ -67,7 +75,7 @@ async def login_page(request: Request):
     """Login page"""
     return templates.TemplateResponse("login.html", {"request": request, "hide_navbar": True})
 
-@router.get("/cohort-selection", response_class=HTMLResponse)
+@router.get("/cohorts", response_class=HTMLResponse)
 async def cohort_selection_page(request: Request):
     """Cohort selection page"""
     auth_result = validate_auth_and_cohort(request, require_cohort=False)
@@ -75,7 +83,11 @@ async def cohort_selection_page(request: Request):
         return auth_result
     
     current_user, _ = auth_result
-    return templates.TemplateResponse("cohort_selection.html", {"request": request, "current_user": current_user})
+    return templates.TemplateResponse("cohorts.html", {
+        "request": request, 
+        "current_user": current_user,
+        "cohorts": get_all_cohorts_dict().values()
+    })
 
 @router.get("/exams", response_class=HTMLResponse)
 async def exam_list_page(request: Request):
@@ -147,3 +159,20 @@ async def trends_page(request: Request):
         "current_user": current_user,
         "current_cohort": current_cohort
     })
+
+@router.get("/admin", response_class=HTMLResponse)
+async def admin_page(request: Request):
+    """Admin dashboard"""
+    auth_result = validate_auth_and_cohort(request, require_cohort=False)
+    if isinstance(auth_result, RedirectResponse):
+        return auth_result
+    
+    current_user, current_cohort = auth_result
+    if current_user.role != "admin":
+        return RedirectResponse(url="/", status_code=302)
+    return templates.TemplateResponse("admin.html", {
+        "request": request,
+        "current_user": current_user,
+        "cohorts": get_all_cohorts_dict().values()
+    })
+    
