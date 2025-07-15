@@ -14,13 +14,47 @@ import os
 from typing import List, Optional
 from datetime import datetime
 from models.auth_models import UserData, UserRole
+from models.grades_models import ExamInfo, ScoreType
 
+_main_conn = None
 
 def _get_users_db_connection():
     """Get database connection to users.sqlite"""
     db_path = os.path.join("data", "users.sqlite")
     return sqlite3.connect(db_path)
 
+class DatabaseConnection:
+    """Context manager for main database connection"""
+    def __init__(self, cohort_id: str):
+        self.cohort_id = cohort_id
+        self.conn = None
+        
+    def __enter__(self):
+        global _main_conn
+        if _main_conn is not None:
+            raise RuntimeError("Database connection already open")
+        
+        db_path = os.path.join("data", "cohorts", f"{self.cohort_id}.sqlite")
+        self.conn = sqlite3.connect(db_path)
+        _main_conn = self.conn
+        return self.conn
+        
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        global _main_conn
+        if self.conn:
+            self.conn.close()
+            _main_conn = None
+
+def open_db(cohort_id: str) -> DatabaseConnection:
+    """Open the database connection - returns context manager"""
+    return DatabaseConnection(cohort_id)
+
+def close_db() -> None:
+    """Close the database connection"""
+    global _main_conn
+    if _main_conn:
+        _main_conn.close()
+        _main_conn = None
 
 def read_all_user_data() -> List[UserData]:
     """
@@ -46,68 +80,11 @@ def read_all_user_data() -> List[UserData]:
                 password_hash=row[2],
                 password_salt=row[3],
                 role=UserRole(row[4]),
-                created_at=datetime.fromisoformat(row[5]) if row[5] else None,
+                created_at=datetime.fromisoformat(row[5])
             )
             users.append(user)
 
         return users
-    finally:
-        conn.close()
-
-
-def create_user(user: UserData) -> None:
-    """
-    Create a new user in the database.
-
-    Args:
-        user (UserData): User data object to create
-
-    Raises:
-        ValueError: If username already exists
-    """
-    conn = _get_users_db_connection()
-    cursor = conn.cursor()
-
-    try:
-        # Check if username already exists
-        cursor.execute("SELECT username FROM users WHERE username = ?", (user.username,))
-        if cursor.fetchone():
-            raise ValueError(f"用户名已存在")
-
-        cursor.execute(
-            """
-            INSERT INTO users (uuid, username, password_hash, password_salt, role, created_at)
-            VALUES (?, ?, ?, ?, ?, ?)
-        """,
-            (
-                user.uuid,
-                user.username,
-                user.password_hash,
-                user.password_salt,
-                user.role.value,
-                user.created_at.isoformat() if user.created_at else datetime.now().isoformat(),
-            ),
-        )
-        conn.commit()
-    finally:
-        conn.close()
-
-
-def remove_user_by_username(username: str) -> None:
-    """
-    Remove a user from the database by UUID.
-
-    Args:
-        user_uuid (str): UUID of the user to remove
-    """
-    conn = _get_users_db_connection()
-    cursor = conn.cursor()
-    print(f"Removing user with username: {username}")
-    try:
-        cursor.execute("DELETE FROM users WHERE username = ?", (username,))
-        if cursor.rowcount == 0:
-            raise ValueError(f"用户 '{username}' 不存在")
-        conn.commit()
     finally:
         conn.close()
 
@@ -139,7 +116,7 @@ def get_user_data_by_username(username: str) -> Optional[UserData]:
                 password_hash=row[2],
                 password_salt=row[3],
                 role=UserRole(row[4]),
-                created_at=datetime.fromisoformat(row[5]) if row[5] else None,
+                created_at=datetime.fromisoformat(row[5])
             )
 
         return None
@@ -175,3 +152,74 @@ def read_cohort_name_by_id(cohort_id: str) -> Optional[str]:
         return None
     finally:
         conn.close()
+        
+def read_all_exam_info() -> List[ExamInfo]:
+    if not _main_conn:
+        raise RuntimeError("Database connection is not open")
+    
+    cursor = _main_conn.cursor()
+    try:
+        cursor.execute(
+            "SELECT id, name, exam_date, grade_level, has_subject_selection, creator, created_at FROM exam_info"
+        )
+        rows = cursor.fetchall()
+
+        exams = []
+        for row in rows:
+            exams.append(ExamInfo(
+                id=row[0],
+                name=row[1],
+                exam_date=row[2],
+                grade_level=row[3],
+                has_subject_selection=row[4],
+                creator=row[5],
+                created_at=row[6]
+            ))
+
+        return exams
+    finally:
+        cursor.close()
+        
+def read_exam_info_by_id(exam_id: int) -> ExamInfo:
+    if not _main_conn:
+        raise RuntimeError("Database connection is not open")
+    cursor = _main_conn.cursor()
+    try:
+        cursor.execute(
+            "SELECT id, name, exam_date, grade_level, has_subject_selection, creator, created_at FROM exam_info WHERE id = ?",
+            (exam_id,)
+        )
+        row = cursor.fetchone()
+
+        if row:
+            return ExamInfo(
+                id=row[0],
+                name=row[1],
+                exam_date=datetime.fromisoformat(row[2]) if row[2] else None,
+                grade_level=row[3],
+                has_subject_selection=row[4],
+                creator=row[5],
+                created_at=row[6]
+            )
+
+        raise ValueError(f"找不到考试ID为 {exam_id} 的考试信息")
+    
+    finally:
+        cursor.close()
+        
+def read_score_types_by_exam_id(exam_id: int) -> List[ScoreType]:
+    if not _main_conn:
+        raise RuntimeError("Database connection is not open")
+    
+    cursor = _main_conn.cursor()
+    try:
+        cursor.execute(
+            "SELECT subject_id FROM exam_subjects WHERE exam_id = ?",
+            (exam_id,)
+        )
+        rows = cursor.fetchall()
+
+        return [ScoreType(row[0]) for row in rows]
+    
+    finally:
+        cursor.close()

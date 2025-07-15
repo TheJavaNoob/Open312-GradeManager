@@ -25,14 +25,15 @@ from typing import List, Optional
 from datetime import datetime
 from dataclasses import dataclass
 
+from streamlit import write
+
 from models.auth_models import UserData, UserRole, AddUserResponse
 from models.cohort_models import Cohort
 from database.database_reading import (
     read_all_user_data,
-    create_user,
-    remove_user_by_username as db_remove_user,
     get_user_data_by_username
 )
+from database.database_writing import erase_user_by_username, write_new_user
 from database.database_management import add_cohort_database, remove_cohort_database
 from services.auth import hash_password
 
@@ -67,7 +68,7 @@ def add_user(username: str, password: str, role: UserRole = UserRole.USER) -> Ad
     )
     
     # Create user in database
-    create_user(user_data)
+    write_new_user(user_data)
     # ValueError will be raised if username already exists
     
     return AddUserResponse(user_uuid=user_uuid)
@@ -81,7 +82,7 @@ def remove_user(username: str) -> None:
         username (str): Username of the user to remove
     """
     # Remove user by username, will raise ValueError if user does not exist
-    db_remove_user(username)
+    erase_user_by_username(username)
 
 
 def get_all_users() -> List[UserData]:
@@ -107,7 +108,7 @@ def get_all_users_safe_json() -> str:
             "uuid": user.uuid,
             "username": user.username,
             "role": user.role.value,  # Convert UserRole to string
-            "created_at": user.created_at.isoformat()  # Convert datetime to ISO format
+            "created_at": user.created_at.isoformat()
         }
         safe_users.append(safe_user)
         

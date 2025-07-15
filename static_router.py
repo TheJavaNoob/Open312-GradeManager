@@ -1,3 +1,4 @@
+from calendar import c
 import re
 import json
 from fastapi import APIRouter, Request
@@ -7,7 +8,8 @@ from typing import Optional
 
 from services.admin import get_all_users_safe_json
 from services.auth import get_current_user, verify_session
-from services.cohorts import get_all_cohorts_list_json, get_current_cohort, get_all_cohorts_dict
+from services.cohorts import get_all_cohorts, get_all_cohorts_as_json, get_current_cohort_by_username
+from services.exams import get_all_exam_info, get_formatted_exam_info_table
 
 # Configure templates
 templates = Jinja2Templates(directory="templates")
@@ -51,7 +53,7 @@ def validate_auth_and_cohort(request: Request, require_cohort: bool = True):
     current_cohort = None
     if require_cohort:
         try:
-            current_cohort = get_current_cohort(current_user.username)
+            current_cohort = get_current_cohort_by_username(current_user.username)
         except ValueError:
             # No cohort assigned, redirect to cohort selection
             return RedirectResponse(url="/cohorts", status_code=302)
@@ -88,7 +90,7 @@ async def cohort_selection_page(request: Request):
     return templates.TemplateResponse("cohorts.html", {
         "request": request, 
         "current_user": current_user,
-        "cohorts": get_all_cohorts_dict().values()
+        "cohorts": get_all_cohorts()
     })
 
 @router.get("/exams", response_class=HTMLResponse)
@@ -99,10 +101,13 @@ async def exam_list_page(request: Request):
         return auth_result
     
     current_user, current_cohort = auth_result
+    if not current_cohort:
+        return RedirectResponse(url="/cohorts", status_code=302)
     return templates.TemplateResponse("exams.html", {
         "request": request,
         "current_user": current_user,
-        "current_cohort": current_cohort
+        "current_cohort": current_cohort,
+        "exams": get_formatted_exam_info_table(current_cohort.id)
     })
 
 @router.get("/exams/{exam_id}", response_class=HTMLResponse)
@@ -172,11 +177,11 @@ async def admin_page(request: Request):
     current_user, current_cohort = auth_result
     if current_user.role != "admin":
         return RedirectResponse(url="/", status_code=302)
-    print(get_all_cohorts_dict().values())
+    
     return templates.TemplateResponse("admin.html", {
         "request": request,
         "current_user": current_user,
-        "cohorts": get_all_cohorts_list_json(),
+        "cohorts": get_all_cohorts_as_json(),
         "users": get_all_users_safe_json()
     })
     

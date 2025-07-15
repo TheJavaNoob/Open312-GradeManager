@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
 from typing import List
 
-from services.cohorts import select_cohort, get_current_cohort, get_all_cohorts_dict
+from services.cohorts import get_all_cohorts, select_cohort, get_current_cohort_by_username
 from services.auth import get_current_user
 from models.cohort_models import Cohort, SelectCohortRequest
 from api.auth_api import require_session
@@ -30,7 +30,7 @@ async def get_current_cohort_api(session_id: str = Depends(require_session)):
     try:
         # Get username from session instead of request
         current_user = get_current_user(session_id)
-        cohort = get_current_cohort(current_user.username)
+        cohort = get_current_cohort_by_username(current_user.username)
         return cohort
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
@@ -40,4 +40,4 @@ async def get_all_cohorts_api(session_id: str = Depends(require_session)):
     """
     Get all available cohorts.
     """
-    return list(get_all_cohorts_dict().values())
+    return get_all_cohorts()

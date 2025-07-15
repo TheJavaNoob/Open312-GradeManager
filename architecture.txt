@@ -40,6 +40,7 @@ API(api/)与业务流程(services/)
 * auth_api.py
     * login
     * logout
+    * require_session(request)
     * get_current_user -> username, role
 * cohorts_api.py
     * 正在操作的届次信息与每个用户对应
@@ -63,7 +64,7 @@ API(api/)与业务流程(services/)
     * add_cohort(id)
     * add_user(username,password)
     * remove_user(username)
-    * get_all_users()
+    * get_all_users
 * progress_api.py
     * 使用StreamingResponse
     * get_progress(session_id)
@@ -127,7 +128,7 @@ API(api/)与业务流程(services/)
     * UUID，用户名（唯一），密码hash，密码salt，权限等级（user|admin）
 * 考试信息表(exam_info)：id（届内唯一），名称，考试日期，年级编号（初一-高三为1-6），考试类型，是否选科，创建人
 * 考试-科目连接表：考试id，科目id（复合主键）
-* 学生记录表：唯一id，对应Person id，班级2位，班内学号2位，届次id，姓名，选科组合
+* 学生记录表：唯一id，对应Person id，班级2位，班内学号2位，姓名（反范式），选科组合
     * 输入的学号格式：1位年级号+2位班级号+2位班内学号，年级不储存，其他分开储存
     * 后四位学号会因为选科分班，学生转班而变化，且不同届之间不唯一
     * 若学生任意信息变化，则增加一行记录，并更新Person表里的信息
@@ -261,12 +262,13 @@ dataclass模块(models/
     * 补充/覆写考试记录（重新导入文件）
     * 修改考试信息
     * update_exam_record(record_id, new_exam_record)
+* 维护用户表
+    * write_new_user(user)
+        * 不允许重复用户名
 数据库读取模块(database_reading.py)
 * 读取所有届名与id
 * 用户操作
     * read_all_user_data() -> [user_data]
-    * create_user(user)
-        * 不允许重复用户名
     * remove_user(user_uuid)
     * get_user_data_by_username(username) -> UserData?
 * 以下为api所需功能（返回json）

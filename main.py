@@ -1,13 +1,3 @@
-"""
-Modify the router so that:
-- If get_current_user(session_id) returns None, redirect to the login page.
-- If get_current_cohort(session_id) returns None, redirect to the cohort selection page.
-- After login, redirect to the cohort selection page.
-- After cohort selection, redirect to the exam list page.
-- If the user is logged in and has a cohort selected, the root page should be the exam list page.
-"""
-
-
 from fastapi import FastAPI, Request
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import HTMLResponse, RedirectResponse

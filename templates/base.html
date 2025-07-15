@@ -101,13 +101,20 @@
             max-width: 500px;
             margin: auto;
         }
+
+        /* Form styles */
         .form-row {
             display: flex;
             align-items: center;
             justify-content: center;
             flex-direction: row;
             gap: 10px;
-            margin-bottom: 10px;
+            margin: 10px 0;
+        }
+        .form-row h2 {
+            flex-grow: 1;
+            text-align: left;
+            margin: 0;
         }
         .form-row label {
             min-width: 5em;
@@ -119,9 +126,10 @@
         }
         .form-row button {
             min-width: 6em;
-            margin: 10px 2px 0 0;
             padding: 10px 10px;
         }
+
+        /*Modal styles*/
         .modal-backdrop {
             position: fixed;
             top: 0;
@@ -146,6 +154,7 @@
             text-align: center;
         }
 
+        /* General styles */
         button{
             background-color: #ccc;
             transition: background-color 0.2s ease;
@@ -157,7 +166,19 @@
         button:hover {
             transition: background-color 0.2s ease;
             background-color: #9b9b9b;
-        } 
+        }
+
+        .create-button{
+            background-color: #007bff;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .create-button:hover {
+            background-color: #0056b3;
+        }
 
         input[type="text"],
         input[type="password"],
@@ -228,7 +249,7 @@
     <script>
         async function logout() {
             const response = await fetch('/api/auth/logout', {
-                method: 'GET',
+                method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
                 }

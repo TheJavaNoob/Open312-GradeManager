@@ -7,7 +7,7 @@ Instructions:
 - Define response models for cohort operations.
 """
 
-from typing import Optional, Dict
+from typing import Optional, Dict, List
 from dataclasses import dataclass
 import json
 from matplotlib.style import available
@@ -33,13 +33,15 @@ def select_cohort(username: str, cohort_id: str) -> str:
         ValueError: If cohort_id not found
     """
     available_cohorts = read_all_cohorts()
-    if cohort_id not in available_cohorts:
-        raise ValueError(f"Cohort {cohort_id} not found")
+    for cohort in available_cohorts:
+        if cohort.id == cohort_id:
+            user_cohort_map[username] = cohort_id
+            return cohort_id
     
-    user_cohort_map[username] = cohort_id
-    return cohort_id
+    raise ValueError(f"Cohort with ID '{cohort_id}' not found")        
+    
 
-def get_current_cohort(username: str) -> Cohort:
+def get_current_cohort_by_username(username: str) -> Cohort:
     """
     Get the current cohort for a user.
     
@@ -58,49 +60,20 @@ def get_current_cohort(username: str) -> Cohort:
         raise ValueError(f"No cohort assigned to user {username}")
     
     available_cohorts = read_all_cohorts() 
-    cohort = available_cohorts.get(cohort_id)
-    if not cohort:
-        raise ValueError(f"Assigned cohort {cohort_id} not found in available cohorts")
-    
-    return cohort
+    for cohort in available_cohorts:
+        if cohort.id == cohort_id:
+            return cohort
 
-def get_all_cohorts_dict() -> Dict[str, Cohort]:
-    """
-    Get all available cohorts.
-    
-    Returns:
-        Dictionary of all available cohorts
-    """
+    raise ValueError(f"Cohort with ID '{cohort_id}' not found for user {username}")
+
+def get_all_cohorts() -> List[Cohort]:
     return read_all_cohorts()
 
-def get_all_cohorts_list_json() -> str:
-    """
-    Get all available cohorts in JSON format.
-    
-    Returns:
-        JSON string of all available cohorts
-    """
-    cohorts = get_all_cohorts_dict()
-    
-    cohorts_json = [{
-        "id": cohort.id,
-        "name": cohort.name
-    } for cohort in cohorts.values()]
-    
-    return json.dumps(cohorts_json, ensure_ascii=False)
+def get_all_cohorts_as_json() -> str:
+    return f"[{','.join(cohort.model_dump_json() for cohort in get_all_cohorts())}]"
 
 def add_cohort(cohort_id: str, cohort_name: str) -> None:
-    """
-    Add a new cohort to the system.
-    
-    Args:
-        cohort_id (str): ID for the new cohort
-        cohort_name (str): Name for the new cohort
-        
-    """
     add_cohort_database(cohort_id, cohort_name)
-
-
 
 def remove_cohort(cohort_id: str) -> None:
     """

@@ -1,3 +1,4 @@
+from os import name
 from flask import Flask, render_template, render_template_string
 from datetime import datetime, date, time
 from decimal import Decimal
@@ -54,7 +55,10 @@ def test_json_serialization():
     #     'complex': complex(1, 2),
     # }
     test_data = TestBaseModel(name='example', value=123)
-    
+    test_dict = {
+        "name": "example",
+        "value": 123,
+    }
     return render_template("json_test.html", test_data=test_data.model_dump_json())
 
 if __name__ == '__main__':

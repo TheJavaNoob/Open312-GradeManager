@@ -109,11 +109,88 @@ def init_cohort_database(cohort_id:str, cohort_name: str):
             VALUES (?, ?)
         """, (cohort_id, cohort_name))
         
-        print(f"Initialized cohort database for {cohort_id}.")
+        # Initialize exam_info table
+        cursor.execute("""
+            CREATE TABLE exam_info (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                exam_date TEXT,
+                grade_level INTEGER NOT NULL CHECK (grade_level BETWEEN 1 AND 6),
+                has_subject_selection BOOLEAN NOT NULL,
+                creator TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+        """)
+        
+        # Initialize exam_subjects table
+        cursor.execute("""
+            CREATE TABLE exam_subjects (
+                exam_id INTEGER NOT NULL,
+                subject_id INTEGER NOT NULL,
+                PRIMARY KEY (exam_id, subject_id),
+                FOREIGN KEY (exam_id) REFERENCES exam_info(id)
+            )
+        """)
+        
+        # Initialize student_records table
+        cursor.execute("""
+            CREATE TABLE student_records (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                person_id INTEGER NOT NULL,
+                class_id INTEGER NOT NULL CHECK (class_id BETWEEN 1 AND 99),
+                student_number INTEGER NOT NULL CHECK (student_number BETWEEN 1 AND 99),
+                name TEXT NOT NULL,
+                subject_combination INTEGER DEFAULT 0,
+                created_at TEXT NOT NULL,
+            )
+        """)
+        
+        # Initialize persons table
+        cursor.execute("""
+            CREATE TABLE persons (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT UNIQUE NOT NULL,
+                latest_record_id INTEGER NOT NULL,
+                FOREIGN KEY (latest_record_id) REFERENCES student_records(id)
+            )
+        """)
+        
+        # Initialize grade_records table
+        cursor.execute("""
+            CREATE TABLE grade_records (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                exam_id INTEGER NOT NULL,
+                student_record_id INTEGER NOT NULL,
+                subject_id INTEGER NOT NULL,
+                score DECIMAL(4, 1) NOT NULL,
+                FOREIGN KEY (exam_id) REFERENCES exam_info(id),
+                FOREIGN KEY (student_record_id) REFERENCES student_records(id)
+            )
+        """)
+        
+        # Initialize classes table
+        cursor.execute("""
+            CREATE TABLE classes (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL
+            )
+        """)
+        
+        # Initialize statistic_records table
+        cursor.execute("""
+            CREATE TABLE statistic_records (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                exam_id INTEGER NOT NULL,
+                student_id INTEGER NOT NULL,
+                score_type_id INTEGER NOT NULL,
+                statistic_type_id INTEGER NOT NULL,
+                value DECIMAL(7, 2) NOT NULL,
+                FOREIGN KEY (exam_id) REFERENCES exam_info(id)
+            )
+        """)
         
         # Commit changes
         conn.commit()
         
     finally:
         conn.close()
-    

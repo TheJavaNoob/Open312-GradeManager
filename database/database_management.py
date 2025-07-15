@@ -14,7 +14,7 @@ Instructions:
 import os
 import sqlite3
 from pathlib import Path
-from typing import Dict
+from typing import List
 from models.cohort_models import Cohort
 from database.database_init import init_cohort_database
 from database.database_reading import read_cohort_name_by_id
@@ -60,14 +60,14 @@ def remove_cohort_database(cohort_id: str) -> None:
     # Remove the database file
     db_path.unlink()
 
-def read_all_cohorts() -> Dict[str, Cohort]:
+def read_all_cohorts() -> List[Cohort]:
     """
     Get all cohorts by scanning the cohort databases directory.
     
     Returns:
-        Dictionary of Cohort objects with cohort_id as the key
+        List of Cohort objects
     """
-    cohorts = {}
+    cohorts = []
     
     # Ensure the cohorts directory exists
     if not COHORTS_DATA_DIR.exists():
@@ -81,7 +81,7 @@ def read_all_cohorts() -> Dict[str, Cohort]:
             # Get cohort name from database
             cohort_name = read_cohort_name_by_id(cohort_id) or cohort_id
             print(f"Cohort {cohort_id} has name '{cohort_name}'")
-            cohorts[cohort_id] = Cohort(id=cohort_id, name=cohort_name)
+            cohorts.append(Cohort(id=cohort_id, name=cohort_name))
         except Exception:
             # Skip cohorts that can't be read
             continue
