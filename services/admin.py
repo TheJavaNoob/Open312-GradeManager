@@ -19,6 +19,7 @@ Instructions:
 - Do not remove these instructions.
 """
 
+import json
 import uuid
 from typing import List, Optional
 from datetime import datetime
@@ -85,26 +86,29 @@ def remove_user(username: str) -> None:
 
 def get_all_users() -> List[UserData]:
     """
-    Get all users with password information removed for security.
+    Get all users data.
     
     Returns:
-        List[UserData]: List of user data with passwords removed
+        List[UserData]: List of user data
+    """
+    return read_all_user_data()
+
+def get_all_users_safe_json() -> str:
+    """
+    Get all users in JSON format with passwords removed.
+    
+    Returns:
+        List[dict]: List of user data dictionaries with passwords removed
     """
     users = read_all_user_data()
-    
-    # Remove password information for security
     safe_users = []
     for user in users:
-        safe_user = UserData(
-            uuid=user.uuid,
-            username=user.username,
-            password_hash="",  # Remove password hash
-            password_salt="",  # Remove password salt
-            role=user.role,
-            created_at=user.created_at
-        )
+        safe_user = {
+            "uuid": user.uuid,
+            "username": user.username,
+            "role": user.role.value,  # Convert UserRole to string
+            "created_at": user.created_at.isoformat()  # Convert datetime to ISO format
+        }
         safe_users.append(safe_user)
-    
-    return safe_users
-
-
+        
+    return json.dumps(safe_users, ensure_ascii=False)

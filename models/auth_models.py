@@ -1,7 +1,8 @@
-from dataclasses import dataclass
 from typing import Optional, List
 from enum import Enum
 from datetime import datetime
+
+from pydantic import BaseModel
 
 # Data Models
 class UserRole(Enum):
@@ -10,19 +11,17 @@ class UserRole(Enum):
     ADMIN = "admin"
 
 
-@dataclass
-class UserData:
+class UserData(BaseModel):
     """User data structure - corresponds to users table"""
     uuid: str
     username: str  # unique
     password_hash: str
     password_salt: str
     role: UserRole  # user|admin
-    created_at: Optional[datetime] = None #
+    created_at: datetime
 
 
-@dataclass
-class SessionData:
+class SessionData(BaseModel):
     """Session data structure for in-memory session storage"""
     session_id: str
     user_uuid: str
@@ -35,45 +34,36 @@ class SessionData:
 
 
 # Request Models
-@dataclass
-class LoginRequest:
+class LoginRequest(BaseModel):
     username: str
     password: str
     
-@dataclass
-class AddUserRequest:
+class AddUserRequest(BaseModel):
     username: str
     password: str
     role: UserRole = UserRole.USER
 
 # Response Models
-@dataclass
-class LoginResponse:
+class LoginResponse(BaseModel):
     session_id: str
     username: str
     role: str
     expires_at: str
 
-@dataclass
-class LogoutResponse:
+class LogoutResponse(BaseModel):
     message: str
 
-@dataclass
-class CurrentUserResponse:
+class CurrentUserResponse(BaseModel):
     username: str
     role: str
     user_uuid: str
     last_activity: str
 
-
-@dataclass
-class SessionVerificationResponse:
+class SessionVerificationResponse(BaseModel):
     valid: bool
     error: Optional[str] = None
 
-
-@dataclass
-class SessionInfoResponse:
+class SessionInfoResponse(BaseModel):
     session_id: str
     username: str
     role: str
@@ -81,13 +71,10 @@ class SessionInfoResponse:
     expires_at: str
     last_activity: str
 
-
-@dataclass
-class AdminSessionsResponse:
+class AdminSessionsResponse(BaseModel):
     sessions: List[SessionInfoResponse]
     session_count: int
     
-@dataclass
-class AddUserResponse:
+class AddUserResponse(BaseModel):
     """Response model for add_user operation"""
     user_uuid: str

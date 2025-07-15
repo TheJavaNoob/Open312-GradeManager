@@ -9,7 +9,7 @@ Instructions:
 
 from typing import Optional, Dict
 from dataclasses import dataclass
-
+import json
 from matplotlib.style import available
 
 from models.cohort_models import Cohort
@@ -72,6 +72,22 @@ def get_all_cohorts_dict() -> Dict[str, Cohort]:
         Dictionary of all available cohorts
     """
     return read_all_cohorts()
+
+def get_all_cohorts_list_json() -> str:
+    """
+    Get all available cohorts in JSON format.
+    
+    Returns:
+        JSON string of all available cohorts
+    """
+    cohorts = get_all_cohorts_dict()
+    
+    cohorts_json = [{
+        "id": cohort.id,
+        "name": cohort.name
+    } for cohort in cohorts.values()]
+    
+    return json.dumps(cohorts_json, ensure_ascii=False)
 
 def add_cohort(cohort_id: str, cohort_name: str) -> None:
     """

@@ -14,21 +14,7 @@
 {% block content %}
 <div class="main-content">
     <h1>考试列表</h1>
-    {% if exams %}
-        <ul>
-            {% for exam in exams %}
-                <li>
-                    <a href="/exams/{{ exam.id }}">{{ exam.name }}</a> - {{ exam.date }}
-                    {% if current_user and current_user.role == 'admin' %}
-                        <a href="/edit_exam/{{ exam.id }}">编辑</a>
-                        <a href="/delete_exam/{{ exam.id }}">删除</a>
-                    {% endif %}
-                </li>
-            {% endfor %}
-        </ul>
-    {% else %}
-        <p class="error-text">没有可用的考试记录。</p>
-    {% endif %}
+    
 </div>
 {% endblock %}
 

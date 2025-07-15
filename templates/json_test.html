@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}JSON Serialization Test{% endblock %}
+
+{% block head %}
+<style>
+    .test-item {
+        margin: 10px 0;
+        padding: 10px;
+        border: 1px solid #ccc;
+        border-radius: 5px;
+    }
+    .success { background-color: #d4edda; }
+    .error { background-color: #f8d7da; }
+    .type { font-weight: bold; color: #007bff; }
+    .value { 
+        font-family: monospace; 
+        background: #f8f9fa; 
+        padding: 5px;
+        border-radius: 3px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="main-content">
+    <h1>Jinja2 tojson Filter Test Results</h1>
+    
+
+    
+    {{ test_data|tojson }}
+
+    <div class="test-item">
+        <h3>Quick Reference:</h3>
+        <p><strong>Serializable:</strong> str, int, float, bool, None, list, dict</p>
+        <p><strong>Not Serializable:</strong> datetime, Decimal, custom objects, sets, tuples (become lists)</p>
+    </div>
+</div>
+{% endblock %}

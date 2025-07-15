@@ -1,11 +1,13 @@
 import re
+import json
 from fastapi import APIRouter, Request
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import HTMLResponse, RedirectResponse
 from typing import Optional
 
+from services.admin import get_all_users_safe_json
 from services.auth import get_current_user, verify_session
-from services.cohorts import get_current_cohort, get_all_cohorts_dict
+from services.cohorts import get_all_cohorts_list_json, get_current_cohort, get_all_cohorts_dict
 
 # Configure templates
 templates = Jinja2Templates(directory="templates")
@@ -170,9 +172,11 @@ async def admin_page(request: Request):
     current_user, current_cohort = auth_result
     if current_user.role != "admin":
         return RedirectResponse(url="/", status_code=302)
+    print(get_all_cohorts_dict().values())
     return templates.TemplateResponse("admin.html", {
         "request": request,
         "current_user": current_user,
-        "cohorts": get_all_cohorts_dict().values()
+        "cohorts": get_all_cohorts_list_json(),
+        "users": get_all_users_safe_json()
     })
     
