@@ -112,6 +112,35 @@ h2{
 
 {% block scripts %}
 <script>
+var selectedFile = null;
+document.getElementById('add-exam-form').addEventListener('submit', function(event) {
+    event.preventDefault();
+    
+    const formData = new FormData(this);
+    const fileInput = document.getElementById('file-input');
+    
+    if (!selectedFile) {
+        alert("请上传考试文件。");
+        return;
+    }
+
+    formData.append('file', selectedFile);
+
+    fetch('/api/exams/upload', {
+        method: 'POST',
+        body: formData
+    }).then(response => {
+        if (response.ok) {
+            alert("考试添加成功！");
+            window.location.href = "/exams";
+        } else {
+            alert("添加考试失败，请稍后再试。");
+        }
+    }).catch(error => {
+        console.error("Error:", error);
+        alert("添加考试时发生错误，请稍后再试。");
+    });
+});
 document.addEventListener('DOMContentLoaded', function() {
     const uploadArea = document.getElementById('file-upload-area');
     const fileInput = document.getElementById('file-input');
@@ -149,6 +178,11 @@ document.addEventListener('DOMContentLoaded', function() {
             const file = files[0];
             fileInfo.textContent = `已选择文件：${file.name}`;
             fileInfo.style.display = 'block';
+            if (document.getElementById('exam-name').value === '') {
+                // Set exam name to file name without extension
+                document.getElementById('exam-name').value = file.name.replace(/\.(xlsx|xls)$/, '');
+            }
+            selectedFile = file;
         } else {
             fileInfo.style.display = 'none';
         }

@@ -48,6 +48,40 @@ def erase_user_by_username(username: str) -> None:
     finally:
         conn.close()
 
+def erase_exam_by_id(exam_id: int) -> None:
+    conn = _get_cohort_db_connection()
+    if conn is None:
+        raise RuntimeError("数据库连接未初始化")
+    
+    cursor = conn.cursor()
+    
+    try:
+        # Check if exam exists
+        cursor.execute("SELECT id FROM exam_info WHERE id = ?", (exam_id,))
+        if not cursor.fetchone():
+            raise ValueError(f"考试ID {exam_id} 不存在")
+        
+        # Delete related records in order (due to foreign key constraints)
+        # Delete statistic records
+        cursor.execute("DELETE FROM statistic_records WHERE exam_id = ?", (exam_id,))
+        
+        # Delete grade records
+        cursor.execute("DELETE FROM grade_records WHERE exam_id = ?", (exam_id,))
+        
+        # Delete exam subjects
+        cursor.execute("DELETE FROM exam_subjects WHERE exam_id = ?", (exam_id,))
+        
+        # Delete exam info
+        cursor.execute("DELETE FROM exam_info WHERE id = ?", (exam_id,))
+        
+        conn.commit()
+        
+    except Exception as e:
+        conn.rollback()
+        raise e
+    finally:
+        cursor.close()
+
 def write_exam_info(exam: ExamInfo) -> int:
     """
     Side Effects:

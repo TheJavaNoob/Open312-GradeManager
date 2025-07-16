@@ -25,11 +25,32 @@
 
 {% block scripts %}
 <script>
+    function addExam() {
+        window.location.href = "/add_exam";
+    }
+    function editExam(exam_id) {
+        window.location.href = `/edit_exam?id=${exam_id}`;
+    }
+    function deleteExam(exam_id) {
+        if (confirm("确定要删除此考试吗？所有考试数据也会删除并无法恢复。")) {
+            fetch(`/api/exams/${exam_id}`, {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            }).then(response => {
+                if (response.ok) {
+                    window.location.reload();
+                } else {
+                    alert("删除失败，请稍后再试。");
+                }
+            });
+        }
+    }
     document.addEventListener("DOMContentLoaded", function() {
-        var getButtons = function() {
-            return '<button class="table-btn">编辑</button>'+
-            '<button class="table-btn">删除</button>'+
-            '<button class="table-btn">导出</button>';
+        var getButtons = function(exam_id) {
+            return `<button class="table-btn" onclick="editExam(${exam_id})">查看/导出</button>`+
+                     `<button class="table-btn" onclick="deleteExam(${exam_id})">删除</button>`
         }
         var table = new Tabulator("#exams-table", {
             data: {{ exams | safe }},
@@ -41,7 +62,9 @@
                 { title: "考试科目", field: "subjects", width: 150},
                 { title: "创建者", field: "creator", width: 100 },
                 { title: "创建日期", field: "created_at", width: 100},
-                { title: "操作", field: "actions", width: 175, formatter: getButtons}
+                { title: "操作", field: "actions", width: 175, formatter: function(cell) {
+                    return getButtons(cell.getData().id);
+                }},
             ]
         });
     });

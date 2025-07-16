@@ -4,13 +4,13 @@ from typing import List
 from api.auth_api import require_session
 from services.auth import get_current_user
 from services.cohorts import get_current_cohort_by_username
-from services.exams import get_all_exam_info, get_exam_info_by_id, upload_exam
+from services.exams import get_all_exam_info, get_exam_info_by_id, upload_exam, delete_exam_by_id
 from models.exams_models import ExamInfo, UploadExamResponse
 
-router = APIRouter()
+router = APIRouter(prefix="/exams", tags=["Exams"])
 
 
-@router.get("/exams", response_model=List[ExamInfo])
+@router.get("/get_exams", response_model=List[ExamInfo])
 def get_all_exams_api(session_id: str = Depends(require_session)):
     try:
         user = get_current_user(session_id)
@@ -20,7 +20,7 @@ def get_all_exams_api(session_id: str = Depends(require_session)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/exams/{exam_id}", response_model=ExamInfo)
+@router.get("/get_exam/{exam_id}", response_model=ExamInfo)
 def get_exam_by_id_api(exam_id: int, session_id: str = Depends(require_session)):
     try:
         user = get_current_user(session_id)
@@ -35,7 +35,7 @@ def get_exam_by_id_api(exam_id: int, session_id: str = Depends(require_session))
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/exams/upload", response_model=UploadExamResponse)
+@router.post("/upload", response_model=UploadExamResponse)
 def upload_exam_api(
     file: UploadFile = File(...),
     exam_name: str = Form(...),
@@ -59,3 +59,17 @@ def upload_exam_api(
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+
+@router.delete("/{exam_id}")
+def delete_exam_api(exam_id: int, session_id: str = Depends(require_session)):
+    try:
+        user = get_current_user(session_id)
+        cohort = get_current_cohort_by_username(user.username)
+        
+        delete_exam_by_id(cohort.id, exam_id)
+        return {"message": "考试删除成功"}
+    
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))

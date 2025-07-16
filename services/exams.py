@@ -10,6 +10,7 @@ from database.database_reading import (
     read_exam_info_by_id,
     read_score_types_by_exam_id,
 )
+from database.database_writing import erase_exam_by_id
 from models.exams_models import ExamInfo, UploadExamResponse
 from reports.data_formatting import (
     format_grade_level,
@@ -45,6 +46,21 @@ def get_formatted_exam_info_table(cohort_id: str) -> list[dict]:
 def get_exam_info_by_id(cohort_id:str, exam_id: int) -> Optional[ExamInfo]:
     with open_db(cohort_id):
         return read_exam_info_by_id(exam_id)
+
+def delete_exam_by_id(cohort_id: str, exam_id: int) -> None:
+    """
+    Delete an exam and all its related data
+    
+    Args:
+        cohort_id: 届别ID
+        exam_id: 考试ID
+    
+    Raises:
+        ValueError: 如果考试不存在
+        Exception: 删除过程中的其他错误
+    """
+    with open_db(cohort_id):
+        erase_exam_by_id(exam_id)
 
 def upload_exam(cohort_id: str, file: UploadFile, exam_name: str, exam_date: str, creator: str) -> UploadExamResponse:
     """
