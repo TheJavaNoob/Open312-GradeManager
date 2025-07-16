@@ -32,6 +32,10 @@ def format_subject_abbreviation(subject_id: ScoreType) -> str:
     }
     return subject_abbr.get(subject_id, "")
 
+def get_subject_abbr_lookup_dict() -> dict[str, ScoreType]:
+    """获取所有科目缩写的字典"""
+    return {format_subject_abbreviation(s): s for s in ScoreType if s < ScoreType.TOTAL3}
+
 def format_combo_string(combo_id: Combo) -> str:
     """生成选科组合字符串"""
     combo_names = {
@@ -42,12 +46,12 @@ def format_combo_string(combo_id: Combo) -> str:
         Combo.FBG: "物生地",
         Combo.FBP: "物生政",
         Combo.FPG: "物政地",
-        Combo.HKB: "史化生",
-        Combo.HKG: "史化地",
-        Combo.HKP: "史化政",
-        Combo.HBG: "史生地",
-        Combo.HBP: "史生政",
-        Combo.HPG: "史政地",
+        Combo.HKB: "历化生",
+        Combo.HKG: "历化地",
+        Combo.HKP: "历化政",
+        Combo.HBG: "历生地",
+        Combo.HBP: "历生政",
+        Combo.HPG: "历政地",
     }
     return combo_names.get(combo_id, "未知")
 
@@ -92,3 +96,7 @@ def format_grade_level(grade_level: int) -> str:
         return "高三"
     else:
         return ""
+    
+def get_subject_name_lookup_dict() -> dict[str, ScoreType]:
+    """获取所有科目名称的字典"""
+    return {format_subject_name(s): s for s in ScoreType if s < ScoreType.TOTAL3}

@@ -31,7 +31,7 @@ class ScoreType(IntEnum):
     # 1-9: 单科
     CHINESE = 1      # 语文
     MATH = 2         # 数学
-    ENGLISH = 3      # 英语
+    ENGLISH = 3      # 英语，分数应当包括英语听说（若有）
     PHYSICS = 4      # 物理
     HISTORY = 5      # 历史
     CHEMISTRY = 6    # 化学
@@ -52,6 +52,9 @@ class ScoreType(IntEnum):
     
     # 17: 不完整总分
     TOTAL_INCOMPLETE = 17  # 根据考试-科目连接表推理
+    
+    # 18：英语听说
+    ENGLISH_SPEAKING = 18  # 英语听说
 
 def to_combo_id(subject_ids: List[int]) -> int:
     """
@@ -125,33 +128,7 @@ class StatisticType(IntEnum):
     AVERAGE_RANK = 10       # 平均位次
     GRADE_CLASS_RANK = 11   # 级内排名
 
-class ExamInfo(BaseModel):
-    """
-    Fields:
-        id: int
-        name: str
-        exam_date: Optional[datetime]  # 考试日期
-        grade_level: int
-        has_subject_selection: bool
-        creator: str
-        created_at: Optional[datetime]
-    """
-    id: int
-    name: str
-    exam_date: Optional[datetime] = None  # 考试日期
-    grade_level: int = Field(ge=1, le=6)  # 初一-高三为1-6
-    has_subject_selection: bool = False
-    creator: str
-    created_at: Optional[datetime] = None  
 
-class ExamSubject(BaseModel):
-    """
-    Fields:
-        exam_id: int
-        subject_id: int
-    """
-    exam_id: int
-    subject_id: int  # ScoreType值
 
 class StudentRecord(BaseModel):
     """
@@ -224,12 +201,11 @@ class StatisticRecord(BaseModel):
     statistic_type_id: StatisticType
     value: Decimal
 
-class SubsheetType(BaseModel):
+class MissingRecord(BaseModel):
     """
     Fields:
-        type: str
-        cutoff: Optional[int]
+        student_record_id: int
+        score_type: ScoreType
     """
-    type: str  # "grade_rank" | "class_rank" | "subject_rank"
-    cutoff: Optional[int] = None
-
+    student_record_id: int
+    score_type: ScoreType

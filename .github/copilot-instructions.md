@@ -1,6 +1,8 @@
 ## General writing guidelines
 - No need to add docstrings for functions that are self-explanatory.
 - All user-facing error messages should be in Chinese.
+- All internal docstrings, comments and error messages should be in English.
+- Use Pathlib instead of os for file and directory operations.
 
 ## Frontend writing guidelines
 - Generic CSS is integrated into the base.html template.
@@ -10,7 +12,7 @@
 
 ## API writing guidelines
 - All endpoint functions should have suffix _api to avoid naming conflicts.
-- Define new request dataclasses in models/{module}_models.py. If not referenced as context, define them in the same file as the endpoint function and I will move them later.
+- Write request parameters as function parameters, NOT a request dataclass.
 - When writing endpoints that require authentication, use Depends(require_session) from api/auth_api.py and get_current_user(session_id) from services/auth.py if needed.
 - Handle exceptions in the API layer and return appropriate HTTP responses.
 - When passing date/time values, use ISO 8601 format
@@ -34,6 +36,8 @@
 - Database field name should not include prefixes like "cohort_" or "user_"
 - But when passing data internally, do include these prefixes unless using a dataclass
 - Problems such as values not found should be raised as exceptions, not returned as None
+- Database writing functions should assign the id of the incoming dataclass as a side effect, while also returning the id.
+- There's only one connection at a time, check _main_conn in database/database_conn.py before using it
 
 ## Translated Terminology
 届 - cohort

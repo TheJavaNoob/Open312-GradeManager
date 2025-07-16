@@ -1,8 +1,8 @@
 from models.grades_models import *
 
 def get_subjects_from_combo(combination: Combo) -> List[ScoreType]:
-    """根据选科组合获取所有科目"""
-    ret = [ScoreType.CHINESE, ScoreType.MATH, ScoreType.ENGLISH]
+    """根据选科组合获取选考科目"""
+    ret = []
     
     if combination == Combo.NONE:
         return ret
@@ -13,10 +13,36 @@ def get_subjects_from_combo(combination: Combo) -> List[ScoreType]:
             ret.append(ScoreType(i))
     
     return ret
+
+def get_subjects_from_combo_and_grade_level(combo: Combo, grade_level: int) -> List[ScoreType]:
+    """根据选科组合和年级获取所有科目，未选科则返回九科，初中则返回七科"""
+    ret = [ScoreType.CHINESE, ScoreType.MATH, ScoreType.ENGLISH]
     
+    if grade_level >= 4:
+        if combo == Combo.NONE:
+            for subject in range(4, 10):
+                ret.append(ScoreType(subject))
+        else:
+            ret.extend(get_subjects_from_combo(combo))
+    elif grade_level >= 1:
+        ret.extend([ScoreType.PHYSICS, ScoreType.CHEMISTRY, ScoreType.POLITICS, ScoreType.HISTORY])
+    else:
+        raise ValueError("无效的年级级别")
+    
+    return ret
 
-
-# 辅助函数
+def get_total_score_type(combo: Combo|None, grade_level: int) -> ScoreType:
+    """根据选科组合和年级获取总分类型"""
+    if grade_level >= 4:
+        if combo is None or combo == Combo.NONE:
+            return ScoreType.TOTAL9
+        else:
+            return ScoreType.TOTAL6
+    elif grade_level >= 1:
+        return ScoreType.TOTAL7
+    else:
+        raise ValueError("无效的年级级别")
+    
 def get_subjects_from_total(score_type: ScoreType, combination: Combo) -> List[ScoreType]:
     """根据总分类型和选科组合获取包含的科目"""
     if score_type == ScoreType.TOTAL3:
@@ -46,3 +72,6 @@ def get_subjects_from_total(score_type: ScoreType, combination: Combo) -> List[S
         return [ScoreType.CHINESE, ScoreType.MATH, ScoreType.ENGLISH, 
                 ScoreType.PHYSICS, ScoreType.CHEMISTRY, ScoreType.POLITICS, ScoreType.HISTORY]
     return []
+
+def tocol(enum: ScoreType|StatisticType) -> str:
+    return enum.name.lower()

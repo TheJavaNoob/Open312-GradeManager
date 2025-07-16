@@ -14,47 +14,10 @@ import os
 from typing import List, Optional
 from datetime import datetime
 from models.auth_models import UserData, UserRole
-from models.grades_models import ExamInfo, ScoreType
+from models.grades_models import ScoreType, StudentRecord
+from models.exams_models import ExamInfo
 
-_main_conn = None
-
-def _get_users_db_connection():
-    """Get database connection to users.sqlite"""
-    db_path = os.path.join("data", "users.sqlite")
-    return sqlite3.connect(db_path)
-
-class DatabaseConnection:
-    """Context manager for main database connection"""
-    def __init__(self, cohort_id: str):
-        self.cohort_id = cohort_id
-        self.conn = None
-        
-    def __enter__(self):
-        global _main_conn
-        if _main_conn is not None:
-            raise RuntimeError("Database connection already open")
-        
-        db_path = os.path.join("data", "cohorts", f"{self.cohort_id}.sqlite")
-        self.conn = sqlite3.connect(db_path)
-        _main_conn = self.conn
-        return self.conn
-        
-    def __exit__(self, exc_type, exc_val, exc_tb):
-        global _main_conn
-        if self.conn:
-            self.conn.close()
-            _main_conn = None
-
-def open_db(cohort_id: str) -> DatabaseConnection:
-    """Open the database connection - returns context manager"""
-    return DatabaseConnection(cohort_id)
-
-def close_db() -> None:
-    """Close the database connection"""
-    global _main_conn
-    if _main_conn:
-        _main_conn.close()
-        _main_conn = None
+from database.database_conn import _get_users_db_connection, _get_cohort_db_connection
 
 def read_all_user_data() -> List[UserData]:
     """
@@ -154,10 +117,9 @@ def read_cohort_name_by_id(cohort_id: str) -> Optional[str]:
         conn.close()
         
 def read_all_exam_info() -> List[ExamInfo]:
-    if not _main_conn:
-        raise RuntimeError("Database connection is not open")
+    conn = _get_cohort_db_connection()  # Replace "default" with actual cohort ID
     
-    cursor = _main_conn.cursor()
+    cursor = conn.cursor()
     try:
         cursor.execute(
             "SELECT id, name, exam_date, grade_level, has_subject_selection, creator, created_at FROM exam_info"
@@ -181,9 +143,8 @@ def read_all_exam_info() -> List[ExamInfo]:
         cursor.close()
         
 def read_exam_info_by_id(exam_id: int) -> ExamInfo:
-    if not _main_conn:
-        raise RuntimeError("Database connection is not open")
-    cursor = _main_conn.cursor()
+    conn = _get_users_db_connection()
+    cursor = conn.cursor()
     try:
         cursor.execute(
             "SELECT id, name, exam_date, grade_level, has_subject_selection, creator, created_at FROM exam_info WHERE id = ?",
@@ -208,10 +169,9 @@ def read_exam_info_by_id(exam_id: int) -> ExamInfo:
         cursor.close()
         
 def read_score_types_by_exam_id(exam_id: int) -> List[ScoreType]:
-    if not _main_conn:
-        raise RuntimeError("Database connection is not open")
+    conn = _get_cohort_db_connection()  # Replace "default" with actual cohort ID
     
-    cursor = _main_conn.cursor()
+    cursor = conn.cursor()
     try:
         cursor.execute(
             "SELECT subject_id FROM exam_subjects WHERE exam_id = ?",
@@ -221,5 +181,42 @@ def read_score_types_by_exam_id(exam_id: int) -> List[ScoreType]:
 
         return [ScoreType(row[0]) for row in rows]
     
+    finally:
+        cursor.close()
+        
+def read_student_records_by_names_as_dict(names: List[str]) -> dict[str, Optional[StudentRecord]]:
+    conn = _get_cohort_db_connection()  # Replace "default" with actual cohort ID
+    cursor = conn.cursor()
+
+    try:
+        # Get latest_record_id from persons table by name, then lookup student_records and join
+        # Missing records should be marked as None
+        cursor.execute(
+            "SELECT sr.id, sr.person_id, sr.class_id, sr.student_number, sr.name, sr.subject_combination, sr.created_at "
+            "FROM persons p "
+            "LEFT JOIN student_records sr ON p.latest_record_id = sr.id "
+            "WHERE p.name IN ({})".format(','.join('?' for _ in names)),
+            names
+        )
+        rows = cursor.fetchall()
+        student_records_dict:dict[str, Optional[StudentRecord]] = {name: None for name in names}  # Initialize with None
+        
+        for row in rows:
+            if row is None:
+                continue
+            
+            student_record = StudentRecord(
+                id=row[0],
+                person_id=row[1],
+                class_id=row[2],
+                student_number=row[3],
+                name=row[4],
+                subject_combination=row[5],
+                created_at=datetime.fromisoformat(row[6])
+            )
+            student_records_dict[row[4]] = student_record
+            
+        return student_records_dict
+        
     finally:
         cursor.close()

@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+
+{% block title %}新高考成绩管理系统{% endblock %}
+
+{% block head %}
+<style>
+.main-content {
+    max-width: 550px;
+    margin: auto;
+}
+
+h2{
+    text-align: center;
+}
+
+.form-row input[type="date"]{
+    font-size: 14px;
+    padding: 4px 20px 4px 3px;
+    border-radius: 5px;
+    border: 1px solid #ccc;
+}
+
+.file-upload-area {
+    border: 2px dashed #ccc;
+    border-radius: 8px;
+    padding: 20px;
+    width: 100%;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background-color: #f9f9f9;
+}
+
+.file-upload-area:hover {
+    border-color: #007bff;
+    background-color: #f0f8ff;
+}
+
+.file-upload-area.dragover {
+    border-color: #007bff;
+    background-color: #e6f3ff;
+}
+
+.file-upload-area p{
+    margin: 10px 0;
+}
+
+.upload-btn{
+    padding: 5px 10px;
+    margin-bottom: 10px;
+}
+
+.file-info {
+    margin-top: 10px;
+    padding: 10px;
+    background-color: #e8f5e8;
+    border-radius: 4px;
+    color: #155724;
+}
+
+.submit-btn {
+    width: 6.5rem;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="main-content">
+    <h2>添加考试</h2>
+    <form id="add-exam-form">
+        <div class="form-row">
+            <label for="exam-name">考试名称：</label>
+            <input type="text" id="exam-name" name="exam_name" required>
+        </div>
+        <div class="form-row">
+            <label for="exam-date">考试日期：</label>
+            <input type="date" id="exam-date" name="exam_date" pattern="\d{4}-\d{2}-\d{2}" required>
+        </div>
+
+        <div style="padding: 5px;"></div>
+
+        <div class="form-row">
+            <label style="text-align: left;">上传文件</label>
+            <div style="flex-grow:1;"></div>
+        </div>
+
+        <div class="form-row">
+            <div class="file-upload-area" id="file-upload-area">
+                <div class="upload-content">
+                    <p>拖拽文件到此处或</p><button class="upload-btn">点击选择文件</button>
+                    <input type="file" id="file-input" style="display: none;" accept=".xlsx,.xls" single>
+                </div>
+                <div class="file-info" id="file-info" style="display: none;"></div>
+            </div>
+        </div>
+
+        <div class="form-row" style="display: none;">
+            <span class="error-area">
+            </span>
+        </div>
+        
+        <div class="form-sep"></div>
+
+        <div class="form-row">
+            <button type="submit" class="submit-btn">提交</button>
+        </div>
+    </form>
+</div>
+
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const uploadArea = document.getElementById('file-upload-area');
+    const fileInput = document.getElementById('file-input');
+    const fileInfo = document.getElementById('file-info');
+    const examDate = document.getElementById('exam-date');
+    
+    // Click to select file
+    uploadArea.addEventListener('click', function() {
+        fileInput.click();
+    });
+    
+    // Handle file selection
+    fileInput.addEventListener('change', function(e) {
+        handleFiles(e.target.files);
+    });
+    
+    // Drag and drop events
+    uploadArea.addEventListener('dragover', function(e) {
+        e.preventDefault();
+        uploadArea.classList.add('dragover');
+    });
+    
+    uploadArea.addEventListener('dragleave', function() {
+        uploadArea.classList.remove('dragover');
+    });
+    
+    uploadArea.addEventListener('drop', function(e) {
+        e.preventDefault();
+        uploadArea.classList.remove('dragover');
+        handleFiles(e.dataTransfer.files);
+    });
+    
+    function handleFiles(files) {
+        if (files.length > 0) {
+            const file = files[0];
+            fileInfo.textContent = `已选择文件：${file.name}`;
+            fileInfo.style.display = 'block';
+        } else {
+            fileInfo.style.display = 'none';
+        }
+    }
+});
+</script>
+{% endblock %}

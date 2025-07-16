@@ -122,11 +122,12 @@
         }
         .form-row input, select {
             flex-grow: 1;
-            margin-right: 3em;
         }
         .form-row button {
-            min-width: 6em;
-            padding: 10px 10px;
+            min-width: fit-content;
+        }
+        .form-sep{
+            padding: 10px;
         }
 
         /*Modal styles*/
@@ -154,10 +155,17 @@
             text-align: center;
         }
 
+        /* Table styles */
+        .table-btn{
+            padding: 3px 5px;
+            margin-right: 5px;
+        }
+
         /* General styles */
         button{
             background-color: #ccc;
             transition: background-color 0.2s ease;
+            padding: 10px 15px;
             border: none;
             cursor: pointer;
             border-radius: 5px;
@@ -168,7 +176,7 @@
             background-color: #9b9b9b;
         }
 
-        .create-button{
+        .create-btn{
             background-color: #007bff;
             color: white;
             padding: 10px 20px;
@@ -176,7 +184,7 @@
             border-radius: 5px;
             cursor: pointer;
         }
-        .create-button:hover {
+        .create-btn:hover {
             background-color: #0056b3;
         }
 

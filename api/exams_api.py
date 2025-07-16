@@ -1,11 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from typing import List
 
 from api.auth_api import require_session
 from services.auth import get_current_user
 from services.cohorts import get_current_cohort_by_username
-from services.exams import get_all_exam_info, get_exam_info_by_id
-from models.grades_models import ExamInfo
+from services.exams import get_all_exam_info, get_exam_info_by_id, upload_exam
+from models.exams_models import ExamInfo, UploadExamResponse
 
 router = APIRouter()
 
@@ -31,6 +31,31 @@ def get_exam_by_id_api(exam_id: int, session_id: str = Depends(require_session))
         return exam
     except HTTPException:
         raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/exams/upload", response_model=UploadExamResponse)
+def upload_exam_api(
+    file: UploadFile = File(...),
+    exam_name: str = Form(...),
+    exam_date: str = Form(...),
+    session_id: str = Depends(require_session)
+):
+    try:
+        user = get_current_user(session_id)
+        cohort = get_current_cohort_by_username(user.username)
+        
+        if not file.filename or not file.filename.lower().endswith(('.xlsx', '.xls')):
+            raise HTTPException(status_code=400, detail="只支持Excel文件格式(.xlsx, .xls)")
+        
+        result:UploadExamResponse = upload_exam(cohort.id, file, exam_name, exam_date, user.username)
+        return result
+    
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="文件未找到，尝试重新上传")
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

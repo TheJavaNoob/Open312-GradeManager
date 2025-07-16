@@ -17,7 +17,7 @@
 <div class="main-content">
     <div class="form-row">
         <h2 style="flex-grow: 1;">考试汇总</h2>
-        <button class="create-button" onclick="javascript:addExam()">添加考试</button>
+        <button class="create-btn" onclick="javascript:addExam()">添加考试</button>
     </div>
     <table id="exams-table"></table>
 </div>
@@ -27,10 +27,9 @@
 <script>
     document.addEventListener("DOMContentLoaded", function() {
         var getButtons = function() {
-            return '<button class="edit-button">编辑</button> \
-            <button class="delete-button">删除</button>\
-            <button class="view-button">导出</button>
-            ';
+            return '<button class="table-btn">编辑</button>'+
+            '<button class="table-btn">删除</button>'+
+            '<button class="table-btn">导出</button>';
         }
         var table = new Tabulator("#exams-table", {
             data: {{ exams | safe }},

@@ -1,28 +1,14 @@
 import sqlite3
 import os
 from datetime import datetime
+from typing import List
 from models.auth_models import UserData
+from models.grades_models import Person, StudentRecord, ScoreType, Combo, GradeRecord, StatisticRecord
+from models.exams_models import ExamInfo
 
-def _get_users_db_connection():
-    """
-    Get a connection to the users database.
-    
-    Returns:
-        sqlite3.Connection: Connection to the users database
-    """
-    db_path = os.path.join("data", "users.sqlite")
-    return sqlite3.connect(db_path)
+from database.database_conn import _get_cohort_db_connection, _get_users_db_connection
 
 def write_new_user(user: UserData) -> None:
-    """
-    Create a new user in the database.
-
-    Args:
-        user (UserData): User data object to create
-
-    Raises:
-        ValueError: If username already exists
-    """
     conn = _get_users_db_connection()
     cursor = conn.cursor()
 
@@ -51,12 +37,6 @@ def write_new_user(user: UserData) -> None:
         conn.close()
 
 def erase_user_by_username(username: str) -> None:
-    """
-    Remove a user from the database by UUID.
-
-    Args:
-        user_uuid (str): UUID of the user to remove
-    """
     conn = _get_users_db_connection()
     cursor = conn.cursor()
     print(f"Removing user with username: {username}")
@@ -67,3 +47,265 @@ def erase_user_by_username(username: str) -> None:
         conn.commit()
     finally:
         conn.close()
+
+def write_exam_info(exam: ExamInfo) -> int:
+    """
+    Side Effects:
+        exam.id is set to the ID of the newly created exam record.
+    """
+    conn = _get_cohort_db_connection()
+    if conn is None:
+        raise RuntimeError("数据库连接未初始化")
+    
+    cursor = conn.cursor()
+    
+    try:
+        cursor.execute(
+            """
+            INSERT INTO exam_info (name, exam_date, grade_level, has_subject_selection, creator, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                exam.name,
+                exam.exam_date.isoformat() if exam.exam_date else None,
+                exam.grade_level,
+                exam.has_subject_selection,
+                exam.creator,
+                exam.created_at.isoformat() if exam.created_at else datetime.now().isoformat()
+            )
+        )
+        conn.commit()
+        
+        if not cursor.lastrowid:
+            raise RuntimeError("考试信息写入失败")
+        
+        exam.id = cursor.lastrowid
+        
+        return cursor.lastrowid
+    except Exception as e:
+        conn.rollback()
+        raise e
+
+def write_or_overwrite_person(person: Person) -> int:
+    """
+    Side Effects:
+        person.id is set to the ID of the newly created or updated person record.
+    """
+    conn = _get_cohort_db_connection()
+    if conn is None:
+        raise RuntimeError("数据库连接未初始化")
+    
+    cursor = conn.cursor()
+    
+    try:
+        if person.id == 0:
+            # If ID is 0, we are inserting a new person
+            cursor.execute(
+                """
+                INSERT INTO persons (name, latest_record_id)
+                VALUES (?, ?)
+                """,
+                (
+                    person.name,
+                    person.latest_record_id
+                )
+            )
+        else:
+            # If ID is not 0, we are updating an existing person
+            cursor.execute(
+                """
+                UPDATE persons
+                SET name = ?, latest_record_id = ?
+                WHERE id = ?
+                """,
+                (
+                    person.name,
+                    person.latest_record_id,
+                    person.id
+                )
+            )
+        conn.commit()
+        
+        person.id = cursor.lastrowid or person.id
+        return person.id
+    except Exception as e:
+        conn.rollback()
+        raise e
+
+def write_student_record(student_record: StudentRecord) -> int:
+    """
+    Side Effects:
+        student_record.id is set to the ID of the newly created student record.
+    """
+    conn = _get_cohort_db_connection()
+    if conn is None:
+        raise RuntimeError("数据库连接未初始化")
+    
+    cursor = conn.cursor()
+    
+    try:
+        cursor.execute(
+            """
+            INSERT INTO student_records (person_id, class_id, student_number, name, subject_combination, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                student_record.person_id,
+                student_record.class_id,
+                student_record.student_number,
+                student_record.name,
+                student_record.subject_combination.value,
+                student_record.created_at.isoformat()
+            )
+        )
+        conn.commit()
+        
+        if not cursor.lastrowid:
+            raise RuntimeError("学生记录写入失败")
+        
+        student_record.id = cursor.lastrowid
+        return student_record.id
+    except Exception as e:
+        conn.rollback()
+        raise e
+
+def write_many_grade_records(grade_records: List[GradeRecord]) -> None:
+    """
+    Side Effects:
+        The incoming grade_records will NOT have their IDs set.
+    """
+    conn = _get_cohort_db_connection()
+    if conn is None:
+        raise RuntimeError("数据库连接未初始化")
+    
+    cursor = conn.cursor()
+    
+    try:
+        data = [
+            (
+                record.exam_id,
+                record.student_record_id,
+                record.subject_id.value,
+                str(record.score)
+            )
+            for record in grade_records
+        ]
+        
+        cursor.executemany(
+            """
+            INSERT INTO grade_records (exam_id, student_record_id, subject_id, score)
+            VALUES (?, ?, ?, ?)
+            """,
+            data
+        )
+        conn.commit()
+        
+    except Exception as e:
+        conn.rollback()
+        raise e
+
+def write_many_statistics_records(statistics_records: List[StatisticRecord]) -> None:
+    """
+    Side Effects:
+        The incoming grade_records will NOT have their IDs set.
+    """
+    conn = _get_cohort_db_connection()
+    if conn is None:
+        raise RuntimeError("数据库连接未初始化")
+    
+    cursor = conn.cursor()
+    
+    try:
+        data = [
+            (
+                record.exam_id,
+                record.student_id,
+                record.score_type_id.value,
+                record.statistic_type_id.value,
+                str(record.value)
+            )
+            for record in statistics_records
+        ]
+        
+        cursor.executemany(
+            """
+            INSERT INTO statistic_records (exam_id, student_id, score_type_id, statistic_type_id, value)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            data
+        )
+        conn.commit()
+        
+    except Exception as e:
+        conn.rollback()
+        raise e
+
+def write_subjects_in_exam(exam_id: int, subjects_included: set[ScoreType]) -> None:
+    conn = _get_cohort_db_connection()
+    if conn is None:
+        raise RuntimeError("数据库连接未初始化")
+    
+    cursor = conn.cursor()
+    
+    try:
+        data = [
+            (exam_id, subject.value)
+            for subject in subjects_included
+        ]
+        
+        cursor.executemany(
+            """
+            INSERT INTO exam_subjects (exam_id, subject_id)
+            VALUES (?, ?)
+            """,
+            data
+        )
+        conn.commit()
+        
+    except Exception as e:
+        conn.rollback()
+        raise e
+    
+def write_classes_table(classes_included: set[int]) -> None:
+    conn = _get_cohort_db_connection()
+    if conn is None:
+        raise RuntimeError("数据库连接未初始化")
+    
+    cursor = conn.cursor()
+    
+    try:
+        
+        data = [(id, f"{id}班") for id in classes_included]
+        cursor.executemany(
+            "INSERT OR REPLACE INTO classes (id, name) VALUES (?, ?)",
+            data
+        )
+        
+        conn.commit()
+        
+    except Exception as e:
+        conn.rollback()
+        raise e
+
+def debug_erase_everything():
+    conn = _get_cohort_db_connection()
+    if conn is None:
+        raise RuntimeError("数据库连接未初始化")
+    
+    cursor = conn.cursor()
+    
+    try:
+        cursor.execute("DELETE FROM exam_info")
+        cursor.execute("DELETE FROM exam_subjects")
+        cursor.execute("DELETE FROM grade_records")
+        cursor.execute("DELETE FROM student_records")
+        cursor.execute("DELETE FROM persons")
+        cursor.execute("DELETE FROM classes")
+        cursor.execute("DELETE FROM sqlite_sequence")  # Reset auto-increment IDs
+        conn.commit()
+        
+    except Exception as e:
+        conn.rollback()
+        raise e
+    finally:
+        cursor.close()

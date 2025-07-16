@@ -125,7 +125,7 @@ async def exam_detail_page(request: Request, exam_id: int):
         "current_cohort": current_cohort
     })
 
-@router.get("/upload", response_class=HTMLResponse)
+@router.get("/add_exam", response_class=HTMLResponse)
 async def exam_upload_page(request: Request):
     """Exam upload page"""
     auth_result = validate_auth_and_cohort(request)
@@ -133,7 +133,7 @@ async def exam_upload_page(request: Request):
         return auth_result
     
     current_user, current_cohort = auth_result
-    return templates.TemplateResponse("exam_upload.html", {
+    return templates.TemplateResponse("add_exam.html", {
         "request": request,
         "current_user": current_user,
         "current_cohort": current_cohort
