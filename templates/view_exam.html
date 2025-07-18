@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}考试汇总{% endblock %}
+
+{% block head %}
+<link href="https://unpkg.com/tabulator-tables@6.3.1/dist/css/tabulator.min.css" rel="stylesheet">
+<script type="text/javascript" src="https://unpkg.com/tabulator-tables@6.3.1/dist/js/tabulator.min.js"></script>
+<style>
+    p{
+        margin: 0;
+    }
+    .main-content {
+        max-width: min(1200px, 90%);
+    }
+    .exam-name {
+        font-size: 1.2em;
+        font-weight: bold;
+        width: fit-content;
+    }
+    .exam-date {
+        color: #555;
+    }
+    .form-row select {
+        max-width: fit-content;
+        height: auto;
+        padding: 0;
+    }
+
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="main-content">
+    <div class="form-row">
+        <p class="exam-name">{{ exam_info.name }}</p>
+        <p class="exam-date"></p>
+
+        <div style="flex-grow: 1;"></div>
+
+        <label>按班级过滤：</label>
+        <select id="class-filter" onchange="table.setFilter('class_id', '=', this.value)">
+            <option value="">所有班级</option>
+            {% for clazz in classes %}
+                <option value="{{ clazz.name }}">{{ clazz.name }}</option>
+            {% endfor %}
+        </select>
+
+        <button class="create-btn" onclick="javascript:exportExam()">导出数据</button>
+    </div>
+    <table id="exam-table"></table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    var table;
+    function exportExam() {
+        const examId = new URLSearchParams(window.location.search).get('id');
+        window.location.href = "/export_exam?id=" + examId;
+    }
+    function getExamData(examId) {
+        fetch(`/api/exams/get_exam_data/${examId}`)
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('网络错误或数据未找到');
+                }
+                return response.json();
+            })
+            .then(data => {
+                var columns = JSON.parse(data.columns);
+                columns.forEach(column => {
+                    if (column.columns) {
+                        column.columns.forEach(subColumn => {
+                            if (subColumn.field.includes("original_score")) {
+                                // Set editable
+                                subColumn.editor = "number";
+                                subColumn.editorParams = {
+                                    min: 0,
+                                    max: 150,
+                                    step: 1
+                                };
+                                subColumn.cellEdited = function(cell) {
+                                    const rowData = cell.getRow().getData();
+                                    const field = cell.getField();
+                                    const newValue = cell.getValue();
+                                    didEditScore(rowData.id, field, newValue);
+                                };
+                            }
+                        });
+                    }
+                });
+                columns[0].frozen = true; // 冻结姓名列
+                table.setColumns(columns);
+                table.setData(JSON.parse(data.data));
+            })
+            .catch(error => {
+                console.error('获取考试数据失败:', error);
+                alert('获取考试数据失败: ' + error.message);
+            });
+    }
+    document.addEventListener("DOMContentLoaded", function() {
+        const examId = new URLSearchParams(window.location.search).get('id');
+        document.querySelector('.exam-name').textContent = "{{ exam_info.name }}";
+        const examDateISO = "{{ exam_info.exam_date }}";
+        document.querySelector('.exam-date').textContent = new Date(examDateISO).toLocaleDateString("zh-CN", {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        });
+        table = new Tabulator("#exam-table", {
+            height: "600px",
+            virtualDom: true,
+            layout: "fitColumns",
+            columns: []
+        });
+        getExamData(examId);
+    });
+
+    function nanBottomSorter(a, b, aRow, bRow, column, dir, sorterParams){
+        // Convert to numbers (if not already)
+        if (dir === "asc") {
+            if (a === null) a = 100;
+            if (b === null) b = 100;
+        } else {
+            if (a === null) a = -100;
+            if (b === null) b = -100;
+        }
+
+        return (dir === "asc" ? 1 : -1) * (a - b);
+    }
+</script>
+{% endblock %}

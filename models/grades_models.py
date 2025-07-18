@@ -108,7 +108,7 @@ class StatisticType(IntEnum):
         GRADE_RANK = 3
         DISTRICT_RANK = 4
         CITY_RANK = 5
-        AVERAGE = 6
+        MEAN = 6
         MEDIAN = 7
         RANGE = 8
         STANDARD_DEVIATION = 9
@@ -121,10 +121,10 @@ class StatisticType(IntEnum):
     GRADE_RANK = 3          # 级排
     DISTRICT_RANK = 4       # 市/区排
     CITY_RANK = 5           # 市排
-    AVERAGE = 6             # 均分
+    MEAN = 6             # 均分
     MEDIAN = 7              # 中值
     RANGE = 8               # 极差
-    STANDARD_DEVIATION = 9  # 标准差
+    STD = 9  # 标准差
     AVERAGE_RANK = 10       # 平均位次
     GRADE_CLASS_RANK = 11   # 级内排名
 

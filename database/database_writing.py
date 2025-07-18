@@ -50,9 +50,6 @@ def erase_user_by_username(username: str) -> None:
 
 def erase_exam_by_id(exam_id: int) -> None:
     conn = _get_cohort_db_connection()
-    if conn is None:
-        raise RuntimeError("数据库连接未初始化")
-    
     cursor = conn.cursor()
     
     try:
@@ -88,9 +85,6 @@ def write_exam_info(exam: ExamInfo) -> int:
         exam.id is set to the ID of the newly created exam record.
     """
     conn = _get_cohort_db_connection()
-    if conn is None:
-        raise RuntimeError("数据库连接未初始化")
-    
     cursor = conn.cursor()
     
     try:
@@ -126,9 +120,6 @@ def write_or_overwrite_person(person: Person) -> int:
         person.id is set to the ID of the newly created or updated person record.
     """
     conn = _get_cohort_db_connection()
-    if conn is None:
-        raise RuntimeError("数据库连接未初始化")
-    
     cursor = conn.cursor()
     
     try:
@@ -172,9 +163,6 @@ def write_student_record(student_record: StudentRecord) -> int:
         student_record.id is set to the ID of the newly created student record.
     """
     conn = _get_cohort_db_connection()
-    if conn is None:
-        raise RuntimeError("数据库连接未初始化")
-    
     cursor = conn.cursor()
     
     try:
@@ -209,9 +197,6 @@ def write_many_grade_records(grade_records: List[GradeRecord]) -> None:
         The incoming grade_records will NOT have their IDs set.
     """
     conn = _get_cohort_db_connection()
-    if conn is None:
-        raise RuntimeError("数据库连接未初始化")
-    
     cursor = conn.cursor()
     
     try:
@@ -244,9 +229,6 @@ def write_many_statistics_records(statistics_records: List[StatisticRecord]) -> 
         The incoming grade_records will NOT have their IDs set.
     """
     conn = _get_cohort_db_connection()
-    if conn is None:
-        raise RuntimeError("数据库连接未初始化")
-    
     cursor = conn.cursor()
     
     try:
@@ -276,8 +258,6 @@ def write_many_statistics_records(statistics_records: List[StatisticRecord]) -> 
 
 def write_subjects_in_exam(exam_id: int, subjects_included: set[ScoreType]) -> None:
     conn = _get_cohort_db_connection()
-    if conn is None:
-        raise RuntimeError("数据库连接未初始化")
     
     cursor = conn.cursor()
     
@@ -333,6 +313,7 @@ def debug_erase_everything():
         cursor.execute("DELETE FROM exam_subjects")
         cursor.execute("DELETE FROM grade_records")
         cursor.execute("DELETE FROM student_records")
+        cursor.execute("DELETE FROM statistic_records")
         cursor.execute("DELETE FROM persons")
         cursor.execute("DELETE FROM classes")
         cursor.execute("DELETE FROM sqlite_sequence")  # Reset auto-increment IDs

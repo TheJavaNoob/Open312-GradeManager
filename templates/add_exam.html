@@ -74,7 +74,7 @@ h2{
         </div>
         <div class="form-row">
             <label for="exam-date">考试日期：</label>
-            <input type="date" id="exam-date" name="exam_date" pattern="\d{4}-\d{2}-\d{2}" required>
+            <input type="date" id="exam-date" name="exam_date" required>
         </div>
 
         <div style="padding: 5px;"></div>
@@ -146,6 +146,10 @@ document.addEventListener('DOMContentLoaded', function() {
     const fileInput = document.getElementById('file-input');
     const fileInfo = document.getElementById('file-info');
     const examDate = document.getElementById('exam-date');
+
+    // Set default exam date to today
+    const today = new Date();
+    examDate.value = today.toISOString().split('T')[0]; // Set to YYYY-MM-DD format
     
     // Click to select file
     uploadArea.addEventListener('click', function() {

@@ -11,9 +11,13 @@ from typing import Optional, Dict, List
 from dataclasses import dataclass
 import json
 from matplotlib.style import available
+from sympy import im
 
+from database.database_conn import open_db
+from database.database_reading import read_all_classes
 from models.cohort_models import Cohort
 from database.database_management import add_cohort_database, remove_cohort_database, read_all_cohorts
+from models.grades_models import Class
 
 # Map to store current cohort assignments: user_id -> cohort_id
 user_cohort_map: Dict[str, str] = {}
@@ -84,3 +88,11 @@ def remove_cohort(cohort_id: str) -> None:
 
     """
     remove_cohort_database(cohort_id)
+    
+def get_classes(cohort_id: str) -> List[Class]:
+    with open_db(cohort_id):
+        return read_all_classes()
+    
+def get_classes_as_json(cohort_id: str) -> str:
+    classes = get_classes(cohort_id)
+    return f"[{','.join(clazz.model_dump_json() for clazz in classes)}]"

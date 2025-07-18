@@ -51,3 +51,13 @@ class UploadExamResponse(BaseModel):
     exam_id: int
     message: str
 
+class GetExamDataResponse(BaseModel):
+    """
+    Fields:
+        exam_info: str 
+        data: str  
+        columns: str  
+    """
+    exam_info: str
+    data: str 
+    columns: str 

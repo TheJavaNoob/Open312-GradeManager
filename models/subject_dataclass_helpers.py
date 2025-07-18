@@ -1,16 +1,19 @@
 from models.grades_models import *
 
-def get_subjects_from_combo(combination: Combo) -> List[ScoreType]:
+def get_elective_subjects_from_combo(combination: Combo) -> List[ScoreType]:
     """根据选科组合获取选考科目"""
     ret = []
     
     if combination == Combo.NONE:
         return ret
 
-    combo_value = combination.value
+    combo_value = combination.value if isinstance(combination, Combo) else combination
     for i in range(1, 10):
         if combo_value & (1 << i):
             ret.append(ScoreType(i))
+            
+    if len(ret) != 3:
+        raise ValueError("选科组合数据不正确")
     
     return ret
 
@@ -23,7 +26,7 @@ def get_subjects_from_combo_and_grade_level(combo: Combo, grade_level: int) -> L
             for subject in range(4, 10):
                 ret.append(ScoreType(subject))
         else:
-            ret.extend(get_subjects_from_combo(combo))
+            ret.extend(get_elective_subjects_from_combo(combo))
     elif grade_level >= 1:
         ret.extend([ScoreType.PHYSICS, ScoreType.CHEMISTRY, ScoreType.POLITICS, ScoreType.HISTORY])
     else:
@@ -61,7 +64,7 @@ def get_subjects_from_total(score_type: ScoreType, combination: Combo) -> List[S
         if combination == Combo.NONE:
             raise ValueError("未选科组合不存在六科总分")
         
-        return get_subjects_from_combo(combination)
+        return get_elective_subjects_from_combo(combination)
     elif score_type == ScoreType.TOTAL3_PHYSICS:
         return [ScoreType.CHINESE, ScoreType.MATH, ScoreType.ENGLISH, ScoreType.PHYSICS]
     elif score_type == ScoreType.TOTAL3_HISTORY:

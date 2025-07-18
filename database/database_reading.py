@@ -9,13 +9,16 @@ Instructions:
 - Use the UserData dataclass from models/auth_models.py.
 """
 
+from re import S
 import sqlite3
 import os
+import pandas as pd
 from typing import List, Optional
 from datetime import datetime
 from models.auth_models import UserData, UserRole
-from models.grades_models import ScoreType, StudentRecord
+from models.grades_models import Class, Combo, GradeRecord, ScoreType, StatisticRecord, StatisticType, StudentRecord
 from models.exams_models import ExamInfo
+from models.subject_dataclass_helpers import tocol
 
 from database.database_conn import _get_users_db_connection, _get_cohort_db_connection
 
@@ -143,7 +146,7 @@ def read_all_exam_info() -> List[ExamInfo]:
         cursor.close()
         
 def read_exam_info_by_id(exam_id: int) -> ExamInfo:
-    conn = _get_users_db_connection()
+    conn = _get_cohort_db_connection()
     cursor = conn.cursor()
     try:
         cursor.execute(
@@ -163,7 +166,7 @@ def read_exam_info_by_id(exam_id: int) -> ExamInfo:
                 created_at=row[6]
             )
 
-        raise ValueError(f"找不到考试ID为 {exam_id} 的考试信息")
+        raise FileNotFoundError(f"找不到考试ID为 {exam_id} 的考试信息")
     
     finally:
         cursor.close()
@@ -218,5 +221,146 @@ def read_student_records_by_names_as_dict(names: List[str]) -> dict[str, Optiona
             
         return student_records_dict
         
+    finally:
+        cursor.close()
+        
+def read_all_classes() -> List[Class]:
+    conn = _get_cohort_db_connection()
+    
+    cursor = conn.cursor()
+
+    try:
+        cursor.execute(
+            "SELECT id, name FROM classes"
+        )
+        rows = cursor.fetchall()
+
+        classes_list = [Class(id=row[0], name=row[1]) for row in rows]
+        classes_list.sort(key=lambda c: c.id)  # Sort by ID for consistency
+        
+        return classes_list
+    
+    finally:
+        cursor.close()
+    
+def read_exam_data_by_id(exam_id: int):
+    """
+    Read exam data by exam ID and return a DataFrame with student records and their scores.
+    
+    Returns:
+    - df: pd.DataFrame with columns: student_name, student_record_id, class_id, student_number, subject_combination, and each subject in subjects_included
+    - exam_info: ExamInfo object with exam details
+    - subjects_included: List of ScoreType objects representing subjects included in the exam
+    """
+    conn = _get_cohort_db_connection()
+    cursor = conn.cursor()
+
+    try:
+        exam_info = read_exam_info_by_id(exam_id)
+
+        # Read subjects included in the exam
+        cursor.execute(
+            "SELECT subject_id FROM exam_subjects WHERE exam_id = ?",
+            (exam_id,)
+        )
+        subjects_included = [ScoreType(row[0]) for row in cursor.fetchall()]
+        subjects_included.sort(key=lambda s: s.value)  # Sort subjects by value for consistency
+        
+        # Read all grade records for the exam
+        cursor.execute(
+            "SELECT id, student_record_id, subject_id, score FROM grade_records WHERE exam_id = ?",
+            (exam_id,)
+        )
+        grade_records = cursor.fetchall() # type is List[Tuple[int, ScoreType, Decimal]]
+        
+        print(exam_id)
+        
+        # Create grade record mapping
+        grade_record_map = {}
+        for id, student_record_id, subject_id, score in grade_records:
+            grade_record = GradeRecord(
+                id=id,
+                exam_id=exam_id,
+                student_record_id=student_record_id,
+                subject_id=ScoreType(subject_id),
+                score=score
+            )
+            
+            if student_record_id not in grade_record_map:
+                grade_record_map[student_record_id] = []
+            grade_record_map[student_record_id].append(grade_record)
+
+        # Get distinct student_record_ids
+        student_record_ids = grade_record_map.keys()
+
+        # Read student records by IDs
+        cursor.execute(
+            "SELECT id, person_id, class_id, student_number, name, subject_combination, created_at FROM student_records WHERE id IN ({})".format(
+                ','.join('?' for _ in student_record_ids)
+            ),
+            tuple(student_record_ids)
+        )
+        student_records = cursor.fetchall()
+
+        # Map student records to their IDs
+        student_records_list = []
+        for row in student_records:
+            student_record = StudentRecord(
+                id=row[0],
+                person_id=row[1],
+                class_id=row[2],
+                student_number=row[3],
+                name=row[4],
+                subject_combination=Combo(row[5]),
+                created_at=datetime.fromisoformat(row[6])
+            )
+            student_records_list.append(student_record)
+            
+        # Read statistic records for the exam
+        cursor.execute(
+            "SELECT id, exam_id, student_id, score_type_id, statistic_type_id, value FROM statistic_records WHERE exam_id = ?",
+            (exam_id,)
+        )
+        statistic_records = cursor.fetchall()
+        statistic_record_map = {}
+        for id, exam_id, student_id, score_type_id, statistic_type_id, value in statistic_records:
+            statistic_record = StatisticRecord(
+                id=id,
+                exam_id=exam_id,
+                student_id=student_id,
+                score_type_id=ScoreType(score_type_id),
+                statistic_type_id=StatisticType(statistic_type_id),
+                value=value
+            )
+            if student_id not in statistic_record_map:
+                statistic_record_map[student_id] = []
+            statistic_record_map[student_id].append(statistic_record)
+
+        # Initialize DataFrame columns
+        df_data = []
+
+        # Populate DataFrame with student records and their scores
+        for student_record in student_records_list:   
+            row_data = {
+                ("name", ""): student_record.name,
+                ("class_id", ""): student_record.class_id,
+                ("student_number", ""): student_record.student_number,
+                ("subject_combination", ""): student_record.subject_combination,
+                **{
+                    (tocol(ScoreType(grade_record.subject_id)), "original_score"): float(grade_record.score)
+                    for grade_record in grade_record_map.get(student_record.id, [])
+                },
+                **{
+                    (tocol(ScoreType(statistic.score_type_id)), tocol(StatisticType(statistic.statistic_type_id))): float(statistic.value)
+                     for statistic in statistic_record_map.get(student_record.id, [])
+                }
+            }
+            df_data.append(row_data)
+
+        df = pd.DataFrame(df_data)
+        
+        df.columns = pd.MultiIndex.from_tuples(df.columns) # type: ignore
+
+        return df, exam_info, subjects_included
     finally:
         cursor.close()

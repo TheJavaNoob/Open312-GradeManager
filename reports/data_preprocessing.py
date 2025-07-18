@@ -11,16 +11,15 @@ from database.database_reading import read_student_records_by_names_as_dict
 from database.database_writing import write_classes_table, write_exam_info, write_many_grade_records, write_many_statistics_records, write_or_overwrite_person, write_student_record, write_subjects_in_exam
 from models.exams_models import ExamInfo
 from models.grades_models import *
-from models.subject_dataclass_helpers import get_subjects_from_combo, get_subjects_from_combo_and_grade_level, get_total_score_type, tocol
+from models.subject_dataclass_helpers import get_elective_subjects_from_combo, get_subjects_from_combo_and_grade_level, get_total_score_type, tocol
 from reports.data_formatting import format_combo_string, format_subject_name, get_subject_abbr_lookup_dict, get_subject_name_lookup_dict
 
 def preprocess_and_save_data(df_raw, exam_name, exam_date, creator):
     df, grade_level, has_subject_selection, subjects_included, classes_included = parse_headers(df_raw)
-    
-    find_or_create_student_record(df)
-    grade_records, statistics_records = generate_score_statistic_records(df, has_subject_selection, grade_level)
-    
-    
+
+    find_or_create_student_record(df, has_subject_selection)
+    grade_records, statistics_records = generate_score_statistic_records(df, has_subject_selection, grade_level, subjects_included)
+
     exam_info = ExamInfo(
         id=0,# Placeholder ID, will be set by database_writing.py
         name=exam_name,
@@ -38,6 +37,7 @@ def preprocess_and_save_data(df_raw, exam_name, exam_date, creator):
     update_records_with_exam_id(exam_id, grade_records, statistics_records)
     
     # The grade_records and statistics_records will NOT have their IDs set, but we are not using them anyway
+    print(f"Writing {len(grade_records)} grade records and {len(statistics_records)} statistics records for exam ID {exam_id}")
     write_many_grade_records(grade_records)
     write_many_statistics_records(statistics_records)
     
@@ -75,7 +75,7 @@ def parse_headers(df_raw):
             
     subjects_included = parse_subjects_and_statistics(df_raw, df, has_subject_selection, grade_level)
     
-    #print the type of each column
+    # print the type of each column
     # for col in df.columns:
     #     if isinstance(col, tuple):
     #         print(f"列 {col} 的类型: {type(df[col].iloc[0])}")
@@ -154,16 +154,25 @@ def parse_subjects_and_statistics(df_raw, df, has_subject_selection, grade_level
     headers = df_raw.columns.tolist()
     all_subject_abbr:dict = get_subject_abbr_lookup_dict()
     subjects_included:set = set()
-    #Check for individual subjects
+    # 1. Check for individual subjects
     for col in headers:
+        
+        # 1.1 Check for English speaking
+        if "听" in col or "说" in col:
+            subjects_included.add(ScoreType.ENGLISH_SPEAKING)
+            df[("english_speaking", "original_score")] = df_raw[col].astype(float)
+            continue
+            
+        # 1.2 Check through all subject abbreviations
         for abbr in all_subject_abbr.keys():
-            if "听" in col or "说" in col:
-                subjects_included.add(ScoreType.ENGLISH_SPEAKING)
-                df[("english_speaking", "")] = df_raw[col].astype(float)
-                
             if col.startswith(abbr):
                 subject:ScoreType = all_subject_abbr[abbr]
+                
+                # Check that the data is numeric
+                if not pd.api.types.is_numeric_dtype(df_raw[col]):
+                    continue
 
+                subjects_included.add(subject)
                 statistic_type:Optional[StatisticType] = StatisticType.ORIGINAL_SCORE
                 if "赋" in col:
                     statistic_type = StatisticType.NORMALIZED_SCORE
@@ -179,14 +188,9 @@ def parse_subjects_and_statistics(df_raw, df, has_subject_selection, grade_level
                     # grade rank by default
                     statistic_type = StatisticType.GRADE_RANK
                     
-                print(f"Found subject: {format_subject_name(subject)}, statistic type: {tocol(statistic_type)}")
                 df[(tocol(subject), tocol(statistic_type))] = df_raw[col].astype(float)
-                subjects_included.add(subject)
-                
-            else:
-                continue
         
-    # Check for total scores
+    # 2. Check for statistics of total scores
     for col in headers:
         if "排" in col and not (col[0] in all_subject_abbr.keys()):
             score_type = None
@@ -272,7 +276,7 @@ def parse_combo_string(combo_str: str) -> Combo:
     except ValueError:
         raise ValueError(f"无效的选科组合: {combo_str}")
     
-def find_or_create_student_record(df: pd.DataFrame):
+def find_or_create_student_record(df: pd.DataFrame, has_subject_selection) -> None:
     """
     Side Effects:
         Updates the DataFrame with student numbers from existing records or creates new records.
@@ -295,7 +299,7 @@ def find_or_create_student_record(df: pd.DataFrame):
                 subject_combination=row[("subject_combination", "")] if ("subject_combination", "") in row else Combo.NONE,
                 created_at=pd.Timestamp.now()
             )
-            if not compare_student_record(record, new_record):
+            if not compare_student_record(record, new_record, has_subject_selection):
                 # Update existing record, new_record.id will be overwritten
                 student_record_id = write_student_record(new_record)
                 new_person = Person(
@@ -332,17 +336,21 @@ def find_or_create_student_record(df: pd.DataFrame):
             
             df.loc[row_index, ("student_record_id", "")] = student_record_id
             
-def compare_student_record(old: StudentRecord, new: StudentRecord) -> bool:
-    return (
+def compare_student_record(old: StudentRecord, new: StudentRecord, has_subject_selection) -> bool:
+    base = (
         old.person_id == new.person_id and
         old.class_id == new.class_id and
         old.student_number == new.student_number and
-        old.name == new.name and
-        old.subject_combination == new.subject_combination
+        old.name == new.name
     )
-    
+    if not has_subject_selection:
+        # Exception: We don't consider a change in subject combination if the new one is NONE
+        # Because this may be an incomplete exam where subject combination is not applicable
+        return base
+    else:
+        return base and old.subject_combination == new.subject_combination
             
-def generate_score_statistic_records(df: pd.DataFrame, has_subject_selection, grade_level):
+def generate_score_statistic_records(df: pd.DataFrame, has_subject_selection, grade_level, subjects_included: set[ScoreType]) -> tuple[list[GradeRecord], list[StatisticRecord]]:
     missing_records:list[MissingRecord] = []
     grade_records:list[GradeRecord] = []
     statistics_records:list[StatisticRecord] = []
@@ -350,43 +358,50 @@ def generate_score_statistic_records(df: pd.DataFrame, has_subject_selection, gr
         i = cast(int, rowid)
         row:pd.Series
         
+        subjects = set()
         if has_subject_selection:
             combo:Combo = Combo(row[("subject_combination", "")])
             if combo == Combo.NONE:
                 raise ValueError(f"[第{i+1}行] 找不到选科组合")
             
-            subjects = get_subjects_from_combo_and_grade_level(combo, grade_level)
-            
-            for subject in subjects:
-                # Check for original score
-                if (tocol(subject), tocol(StatisticType.ORIGINAL_SCORE)) in df.columns:
+            subjects = set(get_subjects_from_combo_and_grade_level(combo, grade_level))
+            subjects = subjects.intersection(subjects_included)
+        else:
+            subjects = subjects_included
+        
+        if ScoreType.ENGLISH_SPEAKING in subjects_included:
+            subjects.add(ScoreType.ENGLISH_SPEAKING)
+
+        for subject in list(subjects):
+            # Check for original score
+            if (tocol(subject), tocol(StatisticType.ORIGINAL_SCORE)) in df.columns:
+                if to_scalar(pd.isna(row[(tocol(subject), tocol(StatisticType.ORIGINAL_SCORE))])):
+                    continue  # Skip missing scores
+                
+                grade_records.append(
+                    GradeRecord(
+                        id=0,# Placeholder, will be set later
+                        exam_id=0,  # Placeholder, will be set later
+                        student_record_id=to_scalar(row[("student_record_id","")]),
+                        subject_id=subject,
+                        score=to_scalar(row[(tocol(subject), tocol(StatisticType.ORIGINAL_SCORE))]),
+                    )
+                )
+
+            for statistic_type in [StatisticType.CLASS_RANK, StatisticType.GRADE_RANK, StatisticType.CITY_RANK, StatisticType.DISTRICT_RANK]:
+                if (tocol(subject), tocol(statistic_type)) in df.columns:
                     if to_scalar(pd.isna(row[(tocol(subject), tocol(StatisticType.ORIGINAL_SCORE))])):
-                        continue  # Skip missing scores
-                    
-                    grade_records.append(
-                        GradeRecord(
-                            id=0,# Placeholder, will be set later
+                        continue  # Skip missing statistics
+                    statistics_records.append(
+                        StatisticRecord(
+                            id=0,  # Placeholder, will be set later
                             exam_id=0,  # Placeholder, will be set later
-                            student_record_id=to_scalar(row[("student_record_id","")]),
-                            subject_id=subject,
-                            score=to_scalar(row[(tocol(subject), tocol(StatisticType.ORIGINAL_SCORE))]),
+                            student_id=to_scalar(row[("student_record_id","")]),
+                            score_type_id=subject,
+                            statistic_type_id=statistic_type,
+                            value=to_scalar(row[(tocol(subject), tocol(statistic_type))]),  
                         )
                     )
-
-                for statistic_type in [StatisticType.CLASS_RANK, StatisticType.GRADE_RANK, StatisticType.CITY_RANK, StatisticType.DISTRICT_RANK]:
-                    if (tocol(subject), tocol(statistic_type)) in df.columns:
-                        if to_scalar(pd.isna(row[(tocol(subject), tocol(StatisticType.ORIGINAL_SCORE))])):
-                            continue  # Skip missing statistics
-                        statistics_records.append(
-                            StatisticRecord(
-                                id=0,  # Placeholder, will be set later
-                                exam_id=0,  # Placeholder, will be set later
-                                student_id=to_scalar(row[("student_record_id","")]),
-                                score_type_id=subject,
-                                statistic_type_id=statistic_type,
-                                value=to_scalar(row[(tocol(subject), tocol(statistic_type))]),  
-                            )
-                        )
                 
     return grade_records, statistics_records
 

@@ -39,6 +39,9 @@
 - Database writing functions should assign the id of the incoming dataclass as a side effect, while also returning the id.
 - There's only one connection at a time, check _main_conn in database/database_conn.py before using it
 
+## Data analysis writing guidelines
+- Use df.at for single value, and [] for a row/column.
+
 ## Translated Terminology
 届 - cohort
 科目分数/总分统称 - score_type

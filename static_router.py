@@ -8,8 +8,8 @@ from typing import Optional
 
 from services.admin import get_all_users_safe_json
 from services.auth import get_current_user, verify_session
-from services.cohorts import get_all_cohorts, get_all_cohorts_as_json, get_current_cohort_by_username
-from services.exams import get_all_exam_info, get_formatted_exam_info_table
+from services.cohorts import get_all_cohorts, get_all_cohorts_as_json, get_classes, get_classes_as_json, get_current_cohort_by_username
+from services.exams import get_all_exam_info, get_exam_info_by_id, get_formatted_exam_info_table
 
 # Configure templates
 templates = Jinja2Templates(directory="templates")
@@ -185,3 +185,63 @@ async def admin_page(request: Request):
         "users": get_all_users_safe_json()
     })
     
+@router.get("/view_exam", response_class=HTMLResponse)
+async def view_exam_page(request: Request):
+    """View exam details"""
+    auth_result = validate_auth_and_cohort(request)
+    if isinstance(auth_result, RedirectResponse):
+        return auth_result
+    
+    current_user, current_cohort = auth_result
+    exam_id = request.query_params.get("id")
+    
+    if not exam_id:
+        return RedirectResponse(url="/exams", status_code=302)
+    
+    if not current_cohort:
+        return RedirectResponse(url="/cohorts", status_code=302)
+    
+    try:
+        exam_info = get_exam_info_by_id(current_cohort.id, int(exam_id))
+        return templates.TemplateResponse("view_exam.html", {
+            "request": request,
+            "current_user": current_user,
+            "current_cohort": current_cohort,
+            "exam_info": exam_info,
+            "classes": get_classes(current_cohort.id)
+        })
+    except Exception as e:
+        return templates.TemplateResponse("error.html", {
+            "request": request,
+            "error_message": str(e)
+        })
+
+@router.get("/export_exam", response_class=HTMLResponse)
+async def export_exam_page(request: Request):
+    """Export exam data"""
+    auth_result = validate_auth_and_cohort(request)
+    if isinstance(auth_result, RedirectResponse):
+        return auth_result
+    
+    current_user, current_cohort = auth_result
+    exam_id = request.query_params.get("id")
+    
+    if not exam_id:
+        return RedirectResponse(url="/exams", status_code=302)
+    
+    if not current_cohort:
+        return RedirectResponse(url="/cohorts", status_code=302)
+    
+    try:
+        exam_info = get_exam_info_by_id(current_cohort.id, int(exam_id))
+        return templates.TemplateResponse("export_exam.html", {
+            "request": request,
+            "current_user": current_user,
+            "current_cohort": current_cohort,
+            "exam_info": exam_info
+        })
+    except Exception as e:
+        return templates.TemplateResponse("error.html", {
+            "request": request,
+            "error_message": str(e)
+        })

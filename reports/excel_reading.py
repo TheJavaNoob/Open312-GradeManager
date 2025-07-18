@@ -25,6 +25,7 @@ def read_excel_file(file_path: str) -> pd.DataFrame:
     
     try:
         df = pd.read_excel(file_path, sheet_name=0) 
+        print(f"成功读取文件: {file_path}, 数据行数: {len(df)}")
         return df
     except Exception as e:
         raise Exception(f"读取Excel文件时发生错误: {str(e)}")

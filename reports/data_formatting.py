@@ -1,6 +1,8 @@
+import statistics
 from typing import List
-from models.grades_models import ScoreType, Combo
-from models.subject_dataclass_helpers import get_subjects_from_total
+import pandas as pd
+from models.grades_models import ScoreType, Combo, StatisticType
+from models.subject_dataclass_helpers import get_subjects_from_total, tocol
 
 def format_included_subjects(subject_ids: List[ScoreType]) -> str:
     if not subject_ids:
@@ -75,8 +77,26 @@ def format_subject_name(subject_id: ScoreType) -> str:
         ScoreType.TOTAL9: "九科总分",
         ScoreType.TOTAL7: "七科总分",
         ScoreType.TOTAL_INCOMPLETE: "总分",
+        ScoreType.ENGLISH_SPEAKING: "英语听说",
     }
     return subject_names.get(subject_id, "未知科目")
+
+def format_statistic_name(statistic_id: StatisticType) -> str:
+    statistic_names = {
+        StatisticType.ORIGINAL_SCORE: "原始分",
+        StatisticType.NORMALIZED_SCORE: "赋分",
+        StatisticType.CLASS_RANK: "班排名",
+        StatisticType.GRADE_RANK: "级排名",
+        StatisticType.DISTRICT_RANK: "区排名",
+        StatisticType.CITY_RANK: "市排名",
+        StatisticType.MEAN: "平均分",
+        StatisticType.MEDIAN: "中位数",
+        StatisticType.RANGE: "极差",
+        StatisticType.STD: "标准差",
+        StatisticType.AVERAGE_RANK: "平均排名",
+        StatisticType.GRADE_CLASS_RANK: "班在级中的排名"
+    }
+    return statistic_names.get(statistic_id, "未知统计")
 
 def format_grade_level(grade_level: int) -> str:
     """格式化年级"""
@@ -100,3 +120,53 @@ def format_grade_level(grade_level: int) -> str:
 def get_subject_name_lookup_dict() -> dict[str, ScoreType]:
     """获取所有科目名称的字典"""
     return {format_subject_name(s): s for s in ScoreType if s < ScoreType.TOTAL3}
+
+def format_class_name(class_id: int) -> str:
+    return f"{class_id}班"
+
+def get_translation_dict():
+    """格式化表头字符串"""
+    header_map = {
+        "name": "姓名",
+        "student_number": "学号",
+        "class_id": "班级",
+        "subject_combination": "选科组合",
+        "count": "人数",
+        "mean": "平均分",
+        "median": "中位数",
+        "std": "标准差",
+        "min": "最低分",
+        "max": "最高分"
+    }
+    for subject in ScoreType:
+        header_map[tocol(subject)] = format_subject_name(subject)
+        
+    for statistics in StatisticType:
+        header_map[tocol(statistics)] = format_statistic_name(statistics)
+        
+    return header_map
+    
+
+def format_headers(df):
+    """Format header for DataFrame 
+    Note: input is multi-index DataFrame with two levels
+    """
+    translation_dict = {
+        "": "",
+        "name": "考试名称",
+        "student_number": "学号",
+        "class_id": "班级",
+        "subject_combination": "选科组合",
+        "count": "人数"
+    }
+    for subject in ScoreType:
+        translation_dict[tocol(subject)] = format_subject_name(subject)
+
+    new_columns = []
+    for col in df.columns:
+        if isinstance(col, tuple):
+            new_col = (translation_dict.get(col[0], col[0]), translation_dict.get(col[1], col[1]))
+        else:
+            new_col = translation_dict.get(col, col)
+        new_columns.append(new_col)
+    df.columns = pd.MultiIndex.from_tuples(new_columns)
