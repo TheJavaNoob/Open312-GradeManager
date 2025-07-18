@@ -72,8 +72,8 @@ def format_subject_name(subject_id: ScoreType) -> str:
         ScoreType.TOTAL3: "三科总分",
         ScoreType.TOTAL4: "四科总分",
         ScoreType.TOTAL6: "六科总分",
-        ScoreType.TOTAL3_PHYSICS: "3+物",
-        ScoreType.TOTAL3_HISTORY: "3+历",
+        ScoreType.TOTAL3_PHYSICS: "3+物总分",
+        ScoreType.TOTAL3_HISTORY: "3+历总分",
         ScoreType.TOTAL9: "九科总分",
         ScoreType.TOTAL7: "七科总分",
         ScoreType.TOTAL_INCOMPLETE: "总分",
@@ -94,7 +94,8 @@ def format_statistic_name(statistic_id: StatisticType) -> str:
         StatisticType.RANGE: "极差",
         StatisticType.STD: "标准差",
         StatisticType.AVERAGE_RANK: "平均排名",
-        StatisticType.GRADE_CLASS_RANK: "班在级中的排名"
+        StatisticType.GRADE_CLASS_RANK: "班在级中的排名",
+        StatisticType.TOTAL_SCORE: "总分"
     }
     return statistic_names.get(statistic_id, "未知统计")
 
@@ -122,6 +123,8 @@ def get_subject_name_lookup_dict() -> dict[str, ScoreType]:
     return {format_subject_name(s): s for s in ScoreType if s < ScoreType.TOTAL3}
 
 def format_class_name(class_id: int) -> str:
+    if class_id == 0:
+        return "全级"
     return f"{class_id}班"
 
 def get_translation_dict():
@@ -136,7 +139,11 @@ def get_translation_dict():
         "median": "中位数",
         "std": "标准差",
         "min": "最低分",
-        "max": "最高分"
+        "max": "最高分",
+        "top_20p": "前20%",
+        "bottom_20p": "后20%",
+        "top_20p_percent": "前20%占比",
+        "bottom_20p_percent": "后20%占比"
     }
     for subject in ScoreType:
         header_map[tocol(subject)] = format_subject_name(subject)

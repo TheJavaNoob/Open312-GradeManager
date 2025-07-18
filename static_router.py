@@ -238,7 +238,7 @@ async def export_exam_page(request: Request):
             "request": request,
             "current_user": current_user,
             "current_cohort": current_cohort,
-            "exam_info": exam_info
+            "exam_infos": get_all_exam_info(current_cohort.id),
         })
     except Exception as e:
         return templates.TemplateResponse("error.html", {

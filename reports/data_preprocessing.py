@@ -351,7 +351,6 @@ def compare_student_record(old: StudentRecord, new: StudentRecord, has_subject_s
         return base and old.subject_combination == new.subject_combination
             
 def generate_score_statistic_records(df: pd.DataFrame, has_subject_selection, grade_level, subjects_included: set[ScoreType]) -> tuple[list[GradeRecord], list[StatisticRecord]]:
-    missing_records:list[MissingRecord] = []
     grade_records:list[GradeRecord] = []
     statistics_records:list[StatisticRecord] = []
     for rowid, row in df.iterrows():
@@ -388,9 +387,9 @@ def generate_score_statistic_records(df: pd.DataFrame, has_subject_selection, gr
                     )
                 )
 
-            for statistic_type in [StatisticType.CLASS_RANK, StatisticType.GRADE_RANK, StatisticType.CITY_RANK, StatisticType.DISTRICT_RANK]:
+            for statistic_type in [StatisticType.NORMALIZED_SCORE, StatisticType.CLASS_RANK, StatisticType.GRADE_RANK, StatisticType.CITY_RANK, StatisticType.DISTRICT_RANK]:
                 if (tocol(subject), tocol(statistic_type)) in df.columns:
-                    if to_scalar(pd.isna(row[(tocol(subject), tocol(StatisticType.ORIGINAL_SCORE))])):
+                    if to_scalar(pd.isna(row[(tocol(subject), tocol(statistic_type))])):
                         continue  # Skip missing statistics
                     statistics_records.append(
                         StatisticRecord(

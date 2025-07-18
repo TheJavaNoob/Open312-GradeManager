@@ -3,9 +3,14 @@
 {% block title %}新高考成绩管理系统{% endblock %}
 
 {% block head %}
+<link
+  rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css"
+/>
+<script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
 <style>
 .main-content {
-    max-width: 550px;
+    max-width: 700px;
     margin: auto;
 }
 
@@ -20,6 +25,18 @@
 
 .submit-btn {
     width: 6.5rem;
+}
+
+.choices{
+    min-width: 100%;
+    height: fit-content;
+    overflow: visible;
+}
+.choices__inner {
+    height: fit-content;
+    width: 100%;
+    font-size: 16px;
+    min-height: auto;
 }
 
 .button-group {
@@ -61,6 +78,10 @@
     color: white;
 }
 
+#download-btn {
+    min-width: 10em;
+}
+
 </style>
 {% endblock %}
 
@@ -68,11 +89,16 @@
 <div class="main-content">
     <h2>导出考试报告</h2>
     <form id="add-exam-form">
-        <div class="form-row">
-            <p class="exam-name">{{ exam_info.name }}</p>
-            <p class="exam-date"></p>
-        </div>
-        <div class="form-row">
+
+        <select id="exam-select" name="exam_id" required>
+            <option value="" disabled selected>选择考试</option>
+            {% for exam_info in exam_infos %}
+                <option value="{{ exam_info.id }}">{{ exam_info.name }}</option>
+            {% endfor %}
+        </select>
+
+        <div class="form-row" style="justify-content: left;">
+            <label for="exam-name">选择包含的排名表：</label>
             <div class="button-group">
                 <input type="checkbox" id="opt1" class="toggle-checkbox">
                 <label for="opt1">Option 1</label>
@@ -85,32 +111,10 @@
             </div>
         </div>
 
-        <div style="padding: 5px;"></div>
+        <div style="padding: 20px 0;"></div>
 
         <div class="form-row">
-            <label style="text-align: left;">上传文件</label>
-            <div style="flex-grow:1;"></div>
-        </div>
-
-        <div class="form-row">
-            <div class="file-upload-area" id="file-upload-area">
-                <div class="upload-content">
-                    <p>拖拽文件到此处或</p><button class="upload-btn">点击选择文件</button>
-                    <input type="file" id="file-input" style="display: none;" accept=".xlsx,.xls" single>
-                </div>
-                <div class="file-info" id="file-info" style="display: none;"></div>
-            </div>
-        </div>
-
-        <div class="form-row" style="display: none;">
-            <span class="error-area">
-            </span>
-        </div>
-        
-        <div class="form-sep"></div>
-
-        <div class="form-row">
-            <button type="submit" class="submit-btn">提交</button>
+            <button id="download-btn">下载</button>
         </div>
     </form>
 </div>
@@ -121,84 +125,13 @@
 {% block scripts %}
 <script>
 var selectedFile = null;
-document.getElementById('add-exam-form').addEventListener('submit', function(event) {
-    event.preventDefault();
-    
-    const formData = new FormData(this);
-    const fileInput = document.getElementById('file-input');
-    
-    if (!selectedFile) {
-        alert("请上传考试文件。");
-        return;
-    }
-
-    formData.append('file', selectedFile);
-
-    fetch('/api/exams/upload', {
-        method: 'POST',
-        body: formData
-    }).then(response => {
-        if (response.ok) {
-            alert("考试添加成功！");
-            window.location.href = "/exams";
-        } else {
-            alert("添加考试失败，请稍后再试。");
-        }
-    }).catch(error => {
-        console.error("Error:", error);
-        alert("添加考试时发生错误，请稍后再试。");
-    });
-});
 document.addEventListener('DOMContentLoaded', function() {
-    const uploadArea = document.getElementById('file-upload-area');
-    const fileInput = document.getElementById('file-input');
-    const fileInfo = document.getElementById('file-info');
-    const examDate = document.getElementById('exam-date');
-
-    // Set default exam date to today
-    const today = new Date();
-    examDate.value = today.toISOString().split('T')[0]; // Set to YYYY-MM-DD format
-    
-    // Click to select file
-    uploadArea.addEventListener('click', function() {
-        fileInput.click();
+    const choices = new Choices('#exam-select', {
+        searchEnabled: true,
+        itemSelectText: '',
+        shouldSort: false,
+        removeItemButton: false
     });
-    
-    // Handle file selection
-    fileInput.addEventListener('change', function(e) {
-        handleFiles(e.target.files);
-    });
-    
-    // Drag and drop events
-    uploadArea.addEventListener('dragover', function(e) {
-        e.preventDefault();
-        uploadArea.classList.add('dragover');
-    });
-    
-    uploadArea.addEventListener('dragleave', function() {
-        uploadArea.classList.remove('dragover');
-    });
-    
-    uploadArea.addEventListener('drop', function(e) {
-        e.preventDefault();
-        uploadArea.classList.remove('dragover');
-        handleFiles(e.dataTransfer.files);
-    });
-    
-    function handleFiles(files) {
-        if (files.length > 0) {
-            const file = files[0];
-            fileInfo.textContent = `已选择文件：${file.name}`;
-            fileInfo.style.display = 'block';
-            if (document.getElementById('exam-name').value === '') {
-                // Set exam name to file name without extension
-                document.getElementById('exam-name').value = file.name.replace(/\.(xlsx|xls)$/, '');
-            }
-            selectedFile = file;
-        } else {
-            fileInfo.style.display = 'none';
-        }
-    }
 });
 </script>
 {% endblock %}

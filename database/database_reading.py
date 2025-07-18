@@ -102,7 +102,7 @@ def read_cohort_name_by_id(cohort_id: str) -> Optional[str]:
     db_path = os.path.join("data", "cohorts", f"{cohort_id}.sqlite")
     
     if not os.path.exists(db_path):
-        print(f"Cohort database for ID '{cohort_id}' does not exist.")
+        raise FileNotFoundError(f"Cohort database for ID '{cohort_id}' does not exist")
         return None
     
     conn = sqlite3.connect(db_path)
@@ -273,7 +273,6 @@ def read_exam_data_by_id(exam_id: int):
         )
         grade_records = cursor.fetchall() # type is List[Tuple[int, ScoreType, Decimal]]
         
-        print(exam_id)
         
         # Create grade record mapping
         grade_record_map = {}

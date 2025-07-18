@@ -27,8 +27,6 @@ class DatabaseConnection:
         if _main_conn is not None:
             raise RuntimeError("Database connection already open")
         
-        print(f"Opening database connection for cohort ID: {self.cohort_id}")
-        
         db_path = os.path.join("data", "cohorts", f"{self.cohort_id}.sqlite")
         self.conn = sqlite3.connect(db_path)
         _main_conn = self.conn

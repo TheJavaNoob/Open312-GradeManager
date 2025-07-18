@@ -15,8 +15,8 @@ from reports.excel_reading import read_excel_file
 #open the database connection
 cohort_id = "2025g"
 
-mock_excel_path = "data/cohorts/mock_exam_big.xlsx"
-mock_exam_name = "测试大表"
+mock_excel_path = "temp_data/mock_normalized_small.xlsx"
+mock_exam_name = "测试仅赋分小表"
 mock_exam_date = datetime.now().isoformat()
 mock_creator = "林昊翔"
 
@@ -24,4 +24,5 @@ df_raw = read_excel_file(mock_excel_path)
 
 with open_db(cohort_id):
     # debug_erase_everything()
+    # erase_exam_by_id(3)  # Ensure no conflicts with existing exam IDs
     preprocess_and_save_data(df_raw, mock_exam_name, mock_exam_date, mock_creator)

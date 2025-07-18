@@ -121,12 +121,13 @@ class StatisticType(IntEnum):
     GRADE_RANK = 3          # 级排
     DISTRICT_RANK = 4       # 市/区排
     CITY_RANK = 5           # 市排
-    MEAN = 6             # 均分
+    MEAN = 6                # 均分
     MEDIAN = 7              # 中值
     RANGE = 8               # 极差
-    STD = 9  # 标准差
+    STD = 9                 # 标准差
     AVERAGE_RANK = 10       # 平均位次
     GRADE_CLASS_RANK = 11   # 级内排名
+    TOTAL_SCORE = 12        # 总分
 
 
 

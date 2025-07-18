@@ -22,8 +22,7 @@ def insert_mock_exam_data(cohort_id: str = "2025g"):
     
     # Check if database exists
     if not os.path.exists(db_path):
-        print(f"错误：届别数据库 {db_path} 不存在")
-        print("请先创建届别数据库")
+        raise FileNotFoundError(f"Cohort database for ID '{cohort_id}' does not exist")
         return False
     
     # Connect to database

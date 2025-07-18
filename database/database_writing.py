@@ -39,7 +39,6 @@ def write_new_user(user: UserData) -> None:
 def erase_user_by_username(username: str) -> None:
     conn = _get_users_db_connection()
     cursor = conn.cursor()
-    print(f"Removing user with username: {username}")
     try:
         cursor.execute("DELETE FROM users WHERE username = ?", (username,))
         if cursor.rowcount == 0:

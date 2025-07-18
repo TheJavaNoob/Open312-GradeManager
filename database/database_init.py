@@ -66,7 +66,6 @@ def init_users_database():
             UserRole.ADMIN.value,
             datetime.now()
         ))
-        print("Initialized users database with default admin user.")
         # Commit changes
         conn.commit()
         

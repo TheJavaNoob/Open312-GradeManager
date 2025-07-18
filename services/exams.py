@@ -29,6 +29,10 @@ def get_all_exam_info(cohort_id:str) -> List[ExamInfo]:
     with open_db(cohort_id):
         return read_all_exam_info()
     
+def get_all_exam_info_as_json(cohort_id: str) -> str:
+    exams = get_all_exam_info(cohort_id)
+    return json.dumps([exam.model_dump_json() for exam in exams], ensure_ascii=False)
+    
 def get_formatted_exam_info_table(cohort_id: str) -> list[dict]:
     ret = []
     with open_db(cohort_id):

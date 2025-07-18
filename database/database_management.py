@@ -76,11 +76,9 @@ def read_all_cohorts() -> List[Cohort]:
     # Iterate through all sqlite files in the cohorts directory
     for db_file in COHORTS_DATA_DIR.glob("*.sqlite"):
         cohort_id = db_file.stem  # Get filename without extension
-        print(f"Reading cohort {cohort_id} from {db_file}")
         try:
             # Get cohort name from database
             cohort_name = read_cohort_name_by_id(cohort_id) or cohort_id
-            print(f"Cohort {cohort_id} has name '{cohort_name}'")
             cohorts.append(Cohort(id=cohort_id, name=cohort_name))
         except Exception:
             # Skip cohorts that can't be read
