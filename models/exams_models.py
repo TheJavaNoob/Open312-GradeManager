@@ -4,6 +4,8 @@ from enum import IntEnum
 from typing import List, Optional
 from pydantic import BaseModel, Field
 
+from models.grades_models import ScoreType
+
 class ExamInfo(BaseModel):
     """
     Fields:
@@ -21,7 +23,10 @@ class ExamInfo(BaseModel):
     grade_level: int = Field(ge=1, le=6)  # 初一-高三为1-6
     has_subject_selection: bool = False
     creator: str
-    created_at: Optional[datetime] = None  
+    created_at: Optional[datetime] = None
+    subjects_included: Optional[set[ScoreType]] = None  
+    totals_included: Optional[set[ScoreType]] = None
+    do_use_original_scores:bool = False
     
 class ExamSubject(BaseModel):
     """
@@ -38,7 +43,8 @@ class SubsheetType(BaseModel):
         type: str
         cutoff: Optional[int]
     """
-    type: str  # "grade_rank" | "class_rank" | "subject_rank"
+    subsheet_type: str  # "grade_totals_rank", "grade_subjects_rank", "class_ranks"
+    class_id: Optional[int] = None  # 班级ID，仅在"grade_rank"和"class_rank"类型中使用
     cutoff: Optional[int] = None
 
 # Response Models

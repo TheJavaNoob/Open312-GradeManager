@@ -1,5 +1,5 @@
 from tracemalloc import start
-from turtle import st
+from turtle import st, width
 import openpyxl
 import openpyxl.styles
 import openpyxl.utils
@@ -8,32 +8,54 @@ from models.exams_models import ExamInfo
 from reports.data_formatting import format_class_name, get_translation_dict
 import pandas as pd
 
-def assemble_exam_workbook(df, df_class, cohort_name, exam_info):
+def assemble_exam_workbook(df_dict, cohort_name, exam_info):
     wb = openpyxl.Workbook()
 
     main_ws = wb.active
-    format_excel_headers(df)
-    generate_main_sheet(df, main_ws, exam_info, cohort_name)
+    format_excel_headers(df_dict["main"])
+    generate_main_sheet(df_dict["main"], main_ws, exam_info, cohort_name)
     
     class_ws = wb.create_sheet(title="班级数据统计表")
-    format_excel_headers(df_class)
-    generate_class_sheet(df_class, class_ws)
+    format_excel_headers(df_dict["class"])
+    generate_class_sheet(df_dict["class"], class_ws)
+
+    segmented_ws = wb.create_sheet(title="分段数据统计表")
+    format_excel_headers(df_dict["segmented"])
+    # Same structure as class sheet, reuse the function
+    generate_class_sheet(df_dict["segmented"], segmented_ws)
+
+    if not df_dict["absence"].empty:
+        absent_ws = wb.create_sheet(title="缺考名单")
+        format_excel_headers(df_dict["absence"])
+        generate_absent_sheet(df_dict["absence"], absent_ws)
+
+    # If subsheets are included, create a sheet for each
+    if "subsheets" in df_dict:
+        for subsheet_name, df_subsheet in df_dict["subsheets"]:
+            if not df_subsheet.empty:
+                print(f"Creating subsheet: {subsheet_name}")
+                subsheet_ws = wb.create_sheet(title=subsheet_name)
+                format_excel_headers(df_subsheet, compress=True)
+                generate_subsheet(df_subsheet, subsheet_ws)
 
     return wb
 
-def format_excel_headers(df):
+def format_excel_headers(df, compress: bool = False):
     translation_dict = get_translation_dict()
     
     # If columns are MultiIndex, translate both levels
     if isinstance(df.columns, pd.MultiIndex):
-        df.columns = pd.MultiIndex.from_tuples(
-            [(translation_dict.get(top, top), translation_dict.get(sub, sub)) for top, sub in df.columns]
-        )
+        if not compress:
+            df.columns = pd.MultiIndex.from_tuples(
+                [(translation_dict.get(top, top), translation_dict.get(sub, sub)) for top, sub in df.columns]
+            )
+        else:
+            df.columns = [translation_dict.get(f"{top}_{sub}", f"{top}_{sub}") if sub != "" else translation_dict.get(top, top) for top, sub in df.columns]
     else:
         # If single index, do translation for column names
         df.columns = [translation_dict.get(col, col) for col in df.columns]
 
-    # If index is MultiIndex, format it as well
+    # If index is MultiIndex, format it
     if isinstance(df.index, pd.MultiIndex):
         if df.index.names[1] == "class_id":
             df.index = pd.MultiIndex.from_tuples(
@@ -43,7 +65,7 @@ def format_excel_headers(df):
             df.index = pd.MultiIndex.from_tuples(
                 [(translation_dict.get(top, top), translation_dict.get(sub, sub)) for top, sub in df.index]
             )
-
+            
 def generate_main_sheet(df, ws, exam_info: ExamInfo, cohort_name):
     """
     Generate a worksheet for the cohort data.
@@ -51,23 +73,7 @@ def generate_main_sheet(df, ws, exam_info: ExamInfo, cohort_name):
     ws.title = "年级成绩大表"
     has_subject_selection = exam_info.has_subject_selection
     
-    # Set column widths, in pixels
-    # A: number, based on the length of the first student number
-    ws.column_dimensions['A'].width = min((len(str(df.at[0, ("学号", "")])) * 10 + 5) / 7, 8)
-    # B: name: 13 units
-    ws.column_dimensions['B'].width = 13
-    # C: class: 9 units
-    ws.column_dimensions['C'].width = 9
-    if has_subject_selection:
-        # D: combo: 9 units
-        ws.column_dimensions['D'].width = 9
-    
     data_start = 5  if has_subject_selection else 4
-    
-    # Other columns: 50px
-    for col in range(data_start, len(df.columns) + 1):
-        ws.column_dimensions[openpyxl.utils.get_column_letter(col)].width = 8
-    
     font_emphasis = openpyxl.styles.Font(color="FF0000", bold=True, size=12)
     
     # Additional information row (row 1)
@@ -81,6 +87,8 @@ def generate_main_sheet(df, ws, exam_info: ExamInfo, cohort_name):
     ws['C1'].alignment = openpyxl.styles.Alignment(horizontal="center")
     ws['C1'].font = font_emphasis
     ws.merge_cells(start_row=1, start_column=3, end_row=1, end_column=data_start - 1)
+    
+    ws.row_dimensions[1].height =25
     
     # merge the rest of the row from H1 to the end of the columns
     ws.merge_cells(start_row=1, start_column=data_start, end_row=1, end_column=len(df.columns))
@@ -97,6 +105,14 @@ def generate_main_sheet(df, ws, exam_info: ExamInfo, cohort_name):
             sub_cell = ws.cell(row=3, column=col_idx, value=sub)
             sub_cell.alignment = openpyxl.styles.Alignment(horizontal="center")
             sub_cell.font = font_emphasis
+            
+        col_name = sub if sub != "" else top
+        ws.column_dimensions[openpyxl.utils.get_column_letter(col_idx)].width = calculate_column_width(col_name)
+
+    ws.row_dimensions[2].height = 25
+    
+    if not has_subject_selection:
+        ws.column_dimensions['C'].width = calculate_column_width(cohort_name)
 
     # Merge cells for row 2
     start_col = 1
@@ -159,26 +175,12 @@ def generate_class_sheet(df_class, ws):
     """
     Generate a worksheet for the class data.
     """
-    ws.title = "班级成绩统计表"
-    
-    # Set column widths
-    # A: Score type, depending on the longest index value
-    ws.column_dimensions['A'].width = df_class.index.get_level_values(0).astype(str).str.len().max() * 2
-    # B: Subject
-    ws.column_dimensions['B'].width = df_class.index.get_level_values(1).astype(str).str.len().max() * 2
-
-    # Rest of the columns: base 5 if integer, 6 if float, expand based on the length of the column name
-    for col_idx, col_name in enumerate(df_class.columns, start=3):
-        base_width = 5
-        if df_class[col_name].dtype == 'float64':
-            base_width = 6
-        ws.column_dimensions[openpyxl.utils.get_column_letter(col_idx)].width = max(base_width, len(col_name) * 2 + 1)
-        
     # Write the header row, starting from column 3
     for col_idx, header in enumerate(df_class.columns.to_flat_index(), start=3):
         cell = ws.cell(row=1, column=col_idx, value=header)
         cell.alignment = openpyxl.styles.Alignment(horizontal="center")
         cell.font = openpyxl.styles.Font(color="FF0000", bold=True)
+        ws.column_dimensions[openpyxl.utils.get_column_letter(col_idx)].width = calculate_column_width(header)
     
     # Write index columns
     for idx, (subject, class_name) in enumerate(df_class.index, start=2):
@@ -229,6 +231,100 @@ def generate_class_sheet(df_class, ws):
                 top=openpyxl.styles.Side(style='thin'),
                 bottom=openpyxl.styles.Side(style='thin')
             )
-        
 
     return ws
+
+def generate_absent_sheet(df_absent, ws):
+    ws.title = "缺考名单"
+    
+    # Write the header row
+    headers = ["姓名", "学号", "班级", "缺考科目"]
+    for col_idx, header in enumerate(headers, start=1):
+        cell = ws.cell(row=1, column=col_idx, value=header)
+        cell.alignment = openpyxl.styles.Alignment(horizontal="center")
+        cell.font = openpyxl.styles.Font(color="FF0000", bold=True)
+        ws.column_dimensions[openpyxl.utils.get_column_letter(col_idx)].width = calculate_column_width(header)
+    
+    # Write data rows
+    for idx, row in df_absent.iterrows():
+        row_idx = idx + 2  # Start from row 2 to leave space for headers
+        ws.cell(row=row_idx, column=1, value=row["姓名"])
+        ws.cell(row=row_idx, column=2, value=row["学号"])
+        ws.cell(row=row_idx, column=3, value=row["班级"])
+        ws.cell(row=row_idx, column=4, value=row["缺考科目"])
+    
+    # Align everything center, all borders
+    for col in ws.columns:
+        for cell in col:
+            cell.alignment = openpyxl.styles.Alignment(horizontal="center")
+            cell.border = openpyxl.styles.Border(
+                left=openpyxl.styles.Side(style='thin'),
+                right=openpyxl.styles.Side(style='thin'),
+                top=openpyxl.styles.Side(style='thin'),
+                bottom=openpyxl.styles.Side(style='thin')
+            )
+    
+    return ws
+
+def generate_subsheet(df, ws):
+    """
+    Generate a worksheet for a specific subsheet.
+    """
+    # Write the header row
+    for col_idx, header in enumerate(df.columns, start=1):
+        cell = ws.cell(row=1, column=col_idx, value=header)
+        cell.alignment = openpyxl.styles.Alignment(horizontal="center")
+        cell.font = openpyxl.styles.Font(color="FF0000", bold=True)
+        ws.column_dimensions[openpyxl.utils.get_column_letter(col_idx)].width = calculate_column_width(header)
+        
+    # Write data rows from df as is
+    for idx, row in df.iterrows():
+        row_idx = idx + 1
+        for col_idx, value in enumerate(row, start=1):
+            cell = ws.cell(row=row_idx + 1, column=col_idx, value=value)
+            cell.alignment = openpyxl.styles.Alignment(horizontal="center")
+    
+    # Align everything center, all borders
+    for col in ws.columns:
+        for cell in col:
+            if cell.value is not None and not pd.isna(cell.value):
+                cell.alignment = openpyxl.styles.Alignment(horizontal="center")
+                cell.border = openpyxl.styles.Border(
+                    left=openpyxl.styles.Side(style='thin'),
+                    right=openpyxl.styles.Side(style='thin'),
+                    top=openpyxl.styles.Side(style='thin'),
+                    bottom=openpyxl.styles.Side(style='thin')
+                )
+                # If cell header is "", no horizontal border
+                if col[0].value == "":
+                    cell.border = openpyxl.styles.Border(
+                        left=openpyxl.styles.Side(style='none'),
+                        right=openpyxl.styles.Side(style='none'),
+                        top=openpyxl.styles.Side(style='none'),
+                        bottom=openpyxl.styles.Side(style='none')
+                    )
+    
+    return ws
+
+def calculate_column_width(name):
+    # Calculate the width of a column based on the length of the name
+    if name == "姓名":
+        return 13
+    elif name == "学号":
+        return 8 # Change to flex based on actual student number length in the future
+    elif name == "缺考科目":
+        return 30
+    elif name == "班级":
+        return 6
+    elif name == "总分":
+        return 7
+    else:
+        # ASCII characters - width 1, non-ASCII characters - width 2
+        width = 0
+        for char in name:
+            if ord(char) > 127:
+                width += 2
+            else:
+                width += 1
+        return max(6, width + 2)
+    

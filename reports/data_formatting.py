@@ -2,7 +2,7 @@ import statistics
 from typing import List
 import pandas as pd
 from models.grades_models import ScoreType, Combo, StatisticType
-from models.subject_dataclass_helpers import get_subjects_from_total, tocol
+from models.subject_dataclass_helpers import get_subjects_from_total, is_total, tocol
 
 def format_included_subjects(subject_ids: List[ScoreType]) -> str:
     if not subject_ids:
@@ -94,7 +94,7 @@ def format_statistic_name(statistic_id: StatisticType) -> str:
         StatisticType.RANGE: "极差",
         StatisticType.STD: "标准差",
         StatisticType.AVERAGE_RANK: "平均排名",
-        StatisticType.GRADE_CLASS_RANK: "班在级中的排名",
+        StatisticType.GRADE_CLASS_RANK: "级排名",
         StatisticType.TOTAL_SCORE: "总分"
     }
     return statistic_names.get(statistic_id, "未知统计")
@@ -127,9 +127,14 @@ def format_class_name(class_id: int) -> str:
         return "全级"
     return f"{class_id}班"
 
+translation_dict = {}
 def get_translation_dict():
+    global translation_dict
+    if translation_dict:
+        return translation_dict
+    
     """格式化表头字符串"""
-    header_map = {
+    translation_dict = {
         "name": "姓名",
         "student_number": "学号",
         "class_id": "班级",
@@ -142,16 +147,30 @@ def get_translation_dict():
         "max": "最高分",
         "top_20p": "前20%",
         "bottom_20p": "后20%",
-        "top_20p_percent": "前20%占比",
-        "bottom_20p_percent": "后20%占比"
+        "top_20p_percent": "前20%比",
+        "bottom_20p_percent": "后20%比",
+        "absence_subjects": "缺考科目"
     }
-    for subject in ScoreType:
-        header_map[tocol(subject)] = format_subject_name(subject)
+    for score_type in ScoreType:
+        translation_dict[tocol(score_type)] = format_subject_name(score_type)
         
+        # Below is special case for ranked subsheets
+        if is_total(score_type):
+            translation_dict[tocol(score_type) + "_total_score"] = format_subject_name(score_type)
+            translation_dict[tocol(score_type) + "_grade_rank"] = f"{format_subject_name(score_type)[0:-2]}级排"
+            translation_dict[tocol(score_type) + "_grade_rank_phys"] = f"{format_subject_name(score_type)[0:-2]}物理类级排"
+            translation_dict[tocol(score_type) + "_grade_rank_hist"] = f"{format_subject_name(score_type)[0:-2]}历史类级排"
+            translation_dict[tocol(score_type) + "_class_rank"] = f"{format_subject_name(score_type)[0:-2]}班排"
+        else:
+            translation_dict[tocol(score_type) + "_original_score"] = format_subject_name(score_type)
+            translation_dict[tocol(score_type) + "_normalized_score"] = f"{format_subject_name(score_type)}赋分"
+            translation_dict[tocol(score_type) + "_grade_rank"] = f"{format_subject_name(score_type)}级排"
+            translation_dict[tocol(score_type) + "_class_rank"] = f"{format_subject_name(score_type)}班排"
+            
     for statistics in StatisticType:
-        header_map[tocol(statistics)] = format_statistic_name(statistics)
+        translation_dict[tocol(statistics)] = format_statistic_name(statistics)
         
-    return header_map
+    return translation_dict
     
 
 def format_headers(df):
@@ -177,3 +196,41 @@ def format_headers(df):
             new_col = translation_dict.get(col, col)
         new_columns.append(new_col)
     df.columns = pd.MultiIndex.from_tuples(new_columns)
+    
+def format_table_data(df, exam_info, format_str):
+    grade_level = exam_info.grade_level
+    has_subject_selection = exam_info.has_subject_selection
+    
+    if ("student_number", "") in df.columns:
+        df[("student_number", "")] = df.apply(
+            lambda row: format_full_student_number(row, grade_level, format_str),
+            axis=1
+        )
+    
+    if has_subject_selection and ("subject_combination", "") in df.columns:
+        df[("subject_combination", "")] = df[("subject_combination", "")].apply(
+            lambda x: format_combo_string(Combo(x))
+        )
+    
+    if ("class_id", "") in df.columns:
+        df[("class_id", "")] = df[("class_id", "")].apply(
+            lambda x: format_class_name(x)
+        )
+
+def format_full_student_number(row, grade_level, format_str):
+    full_student_number = format_str
+    if "cc" in format_str:
+        class_id_2dig = str(row[("class_id", "")]).zfill(2)
+        full_student_number = full_student_number.replace("cc", class_id_2dig)
+    if "ss" in format_str:
+        student_number_2dig = str(row[("student_number", "")]).zfill(2)
+        full_student_number = full_student_number.replace("ss", student_number_2dig)
+    
+    if "gg" in format_str:
+        grade_level_2dig = str(grade_level).zfill(2)
+        full_student_number = full_student_number.replace("gg", grade_level_2dig)
+    elif "g" in format_str:
+        grade_level_1dig = str(grade_level)[-1]
+        full_student_number = full_student_number.replace("g", grade_level_1dig)
+    
+    return full_student_number

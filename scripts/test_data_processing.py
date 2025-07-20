@@ -15,8 +15,8 @@ from reports.excel_reading import read_excel_file
 #open the database connection
 cohort_id = "2025g"
 
-mock_excel_path = "temp_data/mock_normalized_small.xlsx"
-mock_exam_name = "测试仅赋分小表"
+mock_excel_path = "temp_data/mock/mock_normalized_oneclass.xlsx"
+mock_exam_name = "测试单班级表"
 mock_exam_date = datetime.now().isoformat()
 mock_creator = "林昊翔"
 

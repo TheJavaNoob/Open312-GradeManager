@@ -15,6 +15,8 @@ import os
 import pandas as pd
 from typing import List, Optional
 from datetime import datetime
+
+from zmq import has
 from models.auth_models import UserData, UserRole
 from models.grades_models import Class, Combo, GradeRecord, ScoreType, StatisticRecord, StatisticType, StudentRecord
 from models.exams_models import ExamInfo
@@ -354,12 +356,18 @@ def read_exam_data_by_id(exam_id: int):
                      for statistic in statistic_record_map.get(student_record.id, [])
                 }
             }
+            if not exam_info.has_subject_selection:
+                row_data.pop(("subject_combination", ""), None)
+            
             df_data.append(row_data)
 
         df = pd.DataFrame(df_data)
         
         df.columns = pd.MultiIndex.from_tuples(df.columns) # type: ignore
+        
+        # Populate exam info
+        exam_info.subjects_included = set(subjects_included)
 
-        return df, exam_info, subjects_included
+        return df, exam_info
     finally:
         cursor.close()
