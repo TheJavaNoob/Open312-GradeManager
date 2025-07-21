@@ -109,9 +109,9 @@ def delete_exam_by_id(cohort_id: str, exam_id: int) -> None:
 
 def get_exam_data_as_json(cohort_id: str, exam_id: int, do_use_original_scores: bool) -> GetExamDataResponse:
     with open_db(cohort_id):
-        df, exam_info, subjects_included = read_exam_data_by_id(exam_id)
+        df, exam_info = read_exam_data_by_id(exam_id)
         
-        analyze_data(df, exam_info, set(subjects_included), do_use_original_scores)
+        analyze_data(df, exam_info)
 
         df_json, columns = convert_exam_data_to_json(df)
         return GetExamDataResponse(

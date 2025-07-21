@@ -10,23 +10,6 @@ class Cohort(BaseModel):
     id: str
     name: str
 
-# Request Models
-class AddCohortRequest(BaseModel):
-    """
-    Fields:
-        cohort_id: str
-        cohort_name: str
-    """
-    cohort_id: str
-    cohort_name: str
-
-class RemoveCohortRequest(BaseModel):
-    """
-    Fields:
-        cohort_id: str
-    """
-    cohort_id: str
-
 class SelectCohortRequest(BaseModel):
     """
     Fields:

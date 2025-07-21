@@ -49,6 +49,20 @@ def init_users_database():
             )
         """)
         
+        # Create sessions table based on SessionData dataclass
+        cursor.execute("""
+            CREATE TABLE sessions (
+                session_id TEXT PRIMARY KEY,
+                user_uuid TEXT NOT NULL,
+                username TEXT NOT NULL,
+                role TEXT NOT NULL CHECK (role IN ('user', 'admin')),
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                expires_at TIMESTAMP NOT NULL,
+                cohort_id TEXT,
+                FOREIGN KEY (user_uuid) REFERENCES users(uuid)
+            )
+        """)
+        
         # Create default admin user
         admin_uuid = str(uuid.uuid4())
         # Generate a unique salt for the admin user

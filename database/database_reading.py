@@ -17,7 +17,7 @@ from typing import List, Optional
 from datetime import datetime
 
 from zmq import has
-from models.auth_models import UserData, UserRole
+from models.auth_models import SessionData, UserData, UserRole
 from models.grades_models import Class, Combo, GradeRecord, ScoreType, StatisticRecord, StatisticType, StudentRecord
 from models.exams_models import ExamInfo
 from models.subject_dataclass_helpers import tocol
@@ -88,6 +88,39 @@ def get_user_data_by_username(username: str) -> Optional[UserData]:
             )
 
         return None
+    finally:
+        conn.close()
+        
+def read_all_sessions() -> List[SessionData]:
+    """
+    Retrieve all session data from the database.
+
+    Returns:
+        List[SessionData]: List of all session data objects
+    """
+    conn = _get_users_db_connection()
+    cursor = conn.cursor()
+
+    try:
+        cursor.execute(
+            "SELECT session_id, user_uuid, username, role, created_at, expires_at, cohort_id FROM sessions"
+        )
+        rows = cursor.fetchall()
+
+        sessions = []
+        for row in rows:
+            session = SessionData(
+                session_id=row[0],
+                user_uuid=row[1],
+                username=row[2],
+                role=UserRole(row[3]),
+                created_at=datetime.fromisoformat(row[4]),
+                expires_at=datetime.fromisoformat(row[5]),
+                cohort_id=row[6] if row[6] else None
+            )
+            sessions.append(session)
+
+        return sessions
     finally:
         conn.close()
         

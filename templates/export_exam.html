@@ -10,7 +10,7 @@
 <script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
 <style>
 .main-content {
-    max-width: 700px;
+    max-width: 800px;
     margin: auto;
 }
 
@@ -39,17 +39,16 @@
     min-height: auto;
 }
 
+/*
+.toggle-checkbox {
+    display: none;
+}
 .button-group {
     display: inline-flex;
     border: 1px solid #0d6efd;
     border-radius: 8px;
     overflow: hidden;
 }
-
-.toggle-checkbox {
-    display: none;
-}
-
 .button-group label {
     padding: 8px 16px;
     cursor: pointer;
@@ -77,6 +76,24 @@
     background: #007bff;
     color: white;
 }
+*/
+
+.check-group{
+    max-width: 100%;
+    gap:0;
+}
+.check-group input[type="checkbox"] {
+    flex-grow: 0;
+}
+.check-group label {
+    min-width: fit-content;
+    margin-right: auto;
+}
+.check-group select{
+    width: fit-content;
+    margin-left: 5px;
+    flex-grow: 0;
+}
 
 #download-btn {
     min-width: 10em;
@@ -97,18 +114,29 @@
             {% endfor %}
         </select>
 
-        <div class="form-row" style="justify-content: left;">
-            <label for="exam-name">选择包含的排名表：</label>
-            <div class="button-group">
-                <input type="checkbox" id="opt1" class="toggle-checkbox">
-                <label for="opt1">Option 1</label>
+        <div class="form-row check-group" style="justify-content: left;">
+            <label>选择包含的排名表：</label>
+            <input type="checkbox" id="chk-total" class="toggle-checkbox" checked>
+            <label for="chk-total">年级总表</label>
 
-                <input type="checkbox" id="opt2" class="toggle-checkbox">
-                <label for="opt2">Option 2</label>
+            <input type="checkbox" id="chk-class" class="toggle-checkbox">
+            <label for="chk-class">班级统计表</label>
 
-                <input type="checkbox" id="opt3" class="toggle-checkbox">
-                <label for="opt3">Option 3</label>
-            </div>
+            <input type="checkbox" id="chk-grade" class="toggle-checkbox">
+            <label for="chk-grade">总分级排表</label>
+
+            <input type="checkbox" id="chk-subject" class="toggle-checkbox">
+            <label for="chk-subject">各科级排表</label>
+
+            <input type="checkbox" id="chk-classes" class="toggle-checkbox">
+            <label for="chk-classes" style="margin: 0;">班级排名表</label>
+            <select id="subsheet-select" name="subsheet_type" disabled>
+                <option value="" disabled selected>选择班级</option>
+                {% for clazz in classes %}
+                    <option value="{{ clazz.id }}">{{ clazz.name }}</option>
+                {% endfor %}
+            </select>
+            
         </div>
 
         <div style="padding: 20px 0;"></div>
@@ -125,7 +153,16 @@
 {% block scripts %}
 <script>
 var selectedFile = null;
+document.getElementById('chk-classes').addEventListener('change', function() {
+    document.getElementById('subsheet-select').disabled = !this.checked;
+});
+
 document.addEventListener('DOMContentLoaded', function() {
+    const examID = new URLSearchParams(window.location.search).get('id');
+    if (examID) {
+        document.getElementById('exam-select').value = examID;
+    }
+
     const choices = new Choices('#exam-select', {
         searchEnabled: true,
         itemSelectText: '',

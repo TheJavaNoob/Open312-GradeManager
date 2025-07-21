@@ -20,13 +20,16 @@ from models.subject_dataclass_helpers import (
 from reports.data_formatting import format_class_name, format_combo_string, format_subject_name, format_table_data
 from reports.sheet_generation import *
 
-def analyze_data(df, exam_info: ExamInfo, subsheets_included:list[SubsheetType]):
+def analyze_data(df, exam_info: ExamInfo, subsheets_included:list[SubsheetType]|None = None) -> dict:
     """
     Side Effects:
         Modifies df to include:
         - Normalized scores for elective subjects (if not provided)
         - Total scores (total3, total4, total6, total9, total7, total_incomplete)
         - Class and grade ranks for each subject and total
+        Modifies exam_info to include:
+        - totals_included: set of ScoreType that includes all total scores calculated
+        
     Returns:
     A dict of:
     - df: DataFrame with analyzed data
@@ -51,7 +54,8 @@ def analyze_data(df, exam_info: ExamInfo, subsheets_included:list[SubsheetType])
     
     df_segmented = generate_segemented_class_statistics(df, exam_info)
     
-    df_subsheets = generate_subsheets(df, subsheets_included, exam_info)
+    if subsheets_included is not None:
+        df_subsheets = generate_subsheets(df, subsheets_included, exam_info)
     
     format_table_data(df, exam_info, format_str="gccss")
 
@@ -62,7 +66,7 @@ def analyze_data(df, exam_info: ExamInfo, subsheets_included:list[SubsheetType])
         "absence": df_absence,
         "class": df_class,
         "segmented": df_segmented,
-        "subsheets": df_subsheets
+        "subsheets": df_subsheets if subsheets_included is not None else None
     }
     
 def populate_normalized_scores(df, exam_info: ExamInfo):

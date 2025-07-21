@@ -14,13 +14,15 @@ from dataclasses import dataclass
 from enum import Enum
 
 # Import dataclass models
+from database.database_writing import erase_expired_sessions, erase_session_by_id, write_or_overwrite_session
 from models.auth_models import (
     UserData, SessionData, UserRole,
     LoginResponse, LogoutResponse, CurrentUserResponse,
     SessionVerificationResponse, SessionInfoResponse, AdminSessionsResponse
 )
 
-from database.database_reading import get_user_data_by_username, read_all_user_data
+from database.database_reading import get_user_data_by_username, read_all_sessions, read_all_user_data
+from models.cohort_models import Cohort
 
 # Global session storage - sessions = []
 sessions: Dict[str, SessionData] = {}
@@ -59,6 +61,8 @@ def _cleanup_expired_sessions():
     ]
     for session_id in expired_sessions:
         del sessions[session_id]
+    
+    erase_expired_sessions()
 
 
 def _verify_session_token(session_id: str) -> bool:
@@ -120,9 +124,9 @@ def login(username: str, password: str) -> LoginResponse:
     )
     
     sessions[session_id] = session_data
-    
-    # TODO: Update last_login in database
-    
+
+    write_or_overwrite_session(session_data)
+
     return LoginResponse(
         session_id=session_id,
         username=user_data.username,
@@ -144,21 +148,13 @@ def logout(session_id: str) -> LogoutResponse:
     
     if session_id in sessions:
         del sessions[session_id]
+        erase_session_by_id(session_id)
+        
         return LogoutResponse(message="成功登出")
     else:
-        raise ValueError("会话未找到")
+        return LogoutResponse(message="会话不存在，已经登出")
 
-def get_current_user(session_id: str) -> CurrentUserResponse:
-    """
-    Get current user information from session
-    Returns username, role
-    
-    Args:
-        session_id: Session ID
-        
-    Returns:
-        CurrentUserResponse dataclass containing user information
-    """
+def get_user_by_session_id(session_id: str) -> CurrentUserResponse:
     if not _verify_session_token(session_id):
         raise ValueError("无效或过期的会话")
     
@@ -168,7 +164,7 @@ def get_current_user(session_id: str) -> CurrentUserResponse:
         username=session.username,
         role=session.role.value,
         user_uuid=session.user_uuid,
-        last_activity=session.last_activity.isoformat()
+        last_activity=session.last_activity.isoformat() if session.last_activity else "",
     )
         
 
@@ -218,7 +214,7 @@ def get_all_active_sessions() -> AdminSessionsResponse:
             role=session.role.value,
             created_at=session.created_at.isoformat(),
             expires_at=session.expires_at.isoformat(),
-            last_activity=session.last_activity.isoformat()
+            last_activity=session.last_activity.isoformat() if session.last_activity else ""
         )
         session_list.append(session_info)
     
@@ -268,3 +264,27 @@ def get_session_count() -> int:
     """
     _cleanup_expired_sessions()
     return len(sessions)
+
+def init_sessions() -> None:
+    global sessions
+    session_data = read_all_sessions()
+    sessions = {session.session_id: session for session in session_data}
+    
+def get_current_cohort_id(session_id: str) -> Optional[str]:
+    if not _verify_session_token(session_id):
+        return None
+    
+    session = sessions.get(session_id)
+    return session.cohort_id if session else None
+
+def select_cohort(session_id: str, cohort_id: str) -> None:
+    if not _verify_session_token(session_id):
+        raise ValueError("无效或过期的会话")
+    
+    session = sessions[session_id]
+    session.cohort_id = cohort_id
+    session.last_activity = datetime.now()
+    
+    # Update session in memory and database
+    sessions[session_id] = session
+    write_or_overwrite_session(session)

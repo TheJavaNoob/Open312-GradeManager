@@ -2,7 +2,7 @@ import sqlite3
 import os
 from datetime import datetime
 from typing import List
-from models.auth_models import UserData
+from models.auth_models import SessionData, UserData
 from models.grades_models import Person, StudentRecord, ScoreType, Combo, GradeRecord, StatisticRecord
 from models.exams_models import ExamInfo
 
@@ -32,6 +32,51 @@ def write_new_user(user: UserData) -> None:
                 user.created_at.isoformat()
             ),
         )
+        conn.commit()
+    finally:
+        conn.close()
+        
+def write_or_overwrite_session(session: SessionData) -> None:
+    conn = _get_users_db_connection()
+    cursor = conn.cursor()
+
+    try:
+        cursor.execute(
+            """
+            INSERT OR REPLACE INTO sessions (session_id, user_uuid, username, role, created_at, expires_at, cohort_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+            (
+                session.session_id,
+                session.user_uuid,
+                session.username,
+                session.role.value,
+                session.created_at.isoformat(),
+                session.expires_at.isoformat(),
+                session.cohort_id if session.cohort_id else None
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+        
+def erase_expired_sessions() -> None:
+    conn = _get_users_db_connection()
+    cursor = conn.cursor()
+
+    try:
+        cursor.execute("DELETE FROM sessions WHERE expires_at < ?", (datetime.now().isoformat(),))
+        conn.commit()
+    finally:
+        conn.close()
+        
+def erase_session_by_id(session_id: str) -> None:
+    conn = _get_users_db_connection()
+    cursor = conn.cursor()
+
+    try:
+        cursor.execute("DELETE FROM sessions WHERE session_id = ?", (session_id,))
+
         conn.commit()
     finally:
         conn.close()

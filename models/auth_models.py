@@ -46,7 +46,8 @@ class SessionData(BaseModel):
     role: UserRole
     created_at: datetime
     expires_at: datetime
-    last_activity: datetime
+    last_activity: datetime|None = None  
+    cohort_id: Optional[str] = None  
 
 
 

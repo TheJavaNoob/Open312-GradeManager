@@ -14,9 +14,10 @@ from models.auth_models import (
 )
 
 from services.auth import (
+    get_current_cohort_id,
     login,
     logout,
-    get_current_user,
+    get_user_by_session_id,
     verify_session,
     get_all_active_sessions,
     is_admin,
@@ -28,7 +29,8 @@ from services.auth import (
 auth_router = APIRouter(prefix="/auth", tags=["authentication"])
 
 # Helper function to extract session ID from Authorization header or cookies
-def get_session_id(authorization: str = Header(None), session_id: str = Cookie(None)) -> Optional[str]:
+def get_session_id(authorization: str = Header(None), 
+                   session_id: str = Cookie(None)) -> Optional[str]:
     """Extract session ID from Authorization header or cookies"""
     # First try to get from Authorization header
     if authorization and authorization.startswith("Bearer "):
@@ -40,8 +42,9 @@ def get_session_id(authorization: str = Header(None), session_id: str = Cookie(N
     
     return None
 
-
-def require_session(authorization: str = Header(None), session_id: str = Cookie(None)) -> str:
+# Dependency to require valid session
+def require_session(authorization: str = Header(None), 
+                    session_id: str = Cookie(None)) -> str:
     """Dependency to require valid session"""
     session_id_value = get_session_id(authorization, session_id)
     if not session_id_value:
@@ -51,6 +54,17 @@ def require_session(authorization: str = Header(None), session_id: str = Cookie(
         raise HTTPException(status_code=401, detail="无效或过期的会话")
     
     return session_id_value
+
+def require_cohort(session_id: str = Depends(require_session)) -> str:
+    """Dependency to require valid cohort selection"""
+    
+    try:
+        cohort_id = get_current_cohort_id(session_id)
+        if not cohort_id:
+            raise HTTPException(status_code=403, detail="未选择届次")
+        return cohort_id
+    except ValueError as e:
+        raise HTTPException(status_code=403, detail=str(e))
 
 
 # API Endpoints
@@ -73,10 +87,14 @@ async def login_api(request: LoginRequest, response: Response) -> LoginResponse:
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
+        import traceback
+        traceback.print_exc()
+        print(f"Login error: {e}")
         raise HTTPException(status_code=500, detail=f"登录时发生错误")
 
 
-@auth_router.post("/logout", response_model=LogoutResponse)
+@auth_router.post("/logout", 
+                  response_model=LogoutResponse)
 async def logout_api(response: Response, session_id: str = Depends(require_session)) -> LogoutResponse:
     """Logout user and remove session"""
     try:
@@ -96,7 +114,7 @@ async def logout_api(response: Response, session_id: str = Depends(require_sessi
 async def get_current_user_api(session_id: str = Depends(require_session)) -> CurrentUserResponse:
     """Get current user information"""
     try:
-        result = get_current_user(session_id)
+        result = get_user_by_session_id(session_id)
         return result
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

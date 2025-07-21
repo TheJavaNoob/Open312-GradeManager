@@ -1,0 +1,33 @@
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
+    <style>
+        .choices {
+            width: 500px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+<select id="choices-select" class="choices">
+    <option value="">请选择</option>
+    <option value="1">选项 1</option>
+    <option value="2">选项 2</option>
+    <option value="3">选项 3</option>
+</select>
+<script>
+    const choices = new Choices('#choices-select', {
+        searchEnabled: true,
+        itemSelectText: '',
+        shouldSort: false,
+        removeItemButton: false
+    });
+</script>
+</body>
+</html>

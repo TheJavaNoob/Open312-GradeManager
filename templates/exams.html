@@ -49,7 +49,8 @@
     }
     document.addEventListener("DOMContentLoaded", function() {
         var getButtons = function(exam_id) {
-            return `<button class="table-btn" onclick="viewExam(${exam_id})">查看/导出</button>`+
+            return `<button class="table-btn" onclick="viewExam(${exam_id})">查看</button>`+
+                    `<button class="table-btn" onclick="window.location.href='/export_exam?id=${exam_id}'">导出</button>`+
                      `<button class="table-btn" onclick="deleteExam(${exam_id})">删除</button>`
         }
         var table = new Tabulator("#exams-table", {

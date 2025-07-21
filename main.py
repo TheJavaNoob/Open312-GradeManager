@@ -12,7 +12,7 @@ from typing import Optional
 
 
 # Import services
-from services.auth import get_current_user
+from services.auth import get_user_by_session_id, init_sessions
 from database.database_init import init_users_database
 
 # Configure logging
@@ -32,6 +32,9 @@ async def lifespan(app: FastAPI):
     
     # Initialize database if needed
     init_users_database()
+    
+    # Initialize sessions from database
+    init_sessions()
     
     # This will be implemented in database_init.py
     logger.info("Application startup complete")

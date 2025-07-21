@@ -22,13 +22,10 @@ from models.auth_models import (
     UserData, UserRole, AddUserRequest,
     AddUserResponse, AdminSessionsResponse
 )
-from models.cohort_models import (
-    AddCohortRequest, RemoveCohortRequest
-)
 from services.admin import (
     add_user, remove_user, get_all_users,
 )
-from services.cohorts import add_cohort, remove_cohort
+from services.students import add_cohort, remove_cohort
 from services.auth import get_all_active_sessions, get_session_count, is_admin
 from api.auth_api import require_session
 
@@ -89,21 +86,25 @@ async def get_session_count_api(session_id: str = Depends(require_admin)) -> dic
     return {"count": count}
 
 @admin_router.post("/add_cohort")
-async def add_cohort_api(request: AddCohortRequest, session_id: str = Depends(require_admin)):
+async def add_cohort_api(cohort_id: str, 
+                         cohort_name: str,
+                         session_id: str = Depends(require_admin)):
     """Add a new cohort (admin only)"""
     try:
-        add_cohort(request.cohort_id, request.cohort_name)
+        add_cohort(cohort_id, cohort_name)
         return {"message": "成功添加届次"}
     except ValueError as e:
+        # Already exists or invalid input
         raise HTTPException(status_code=409, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail="创建届次时发生错误")
 
 @admin_router.delete("/cohorts")
-async def remove_cohort_api(request: RemoveCohortRequest, session_id: str = Depends(require_admin)) -> dict:
+async def remove_cohort_api(cohort_id: str,
+                            session_id: str = Depends(require_admin)) -> dict:
     """Remove a cohort (admin only)"""
     try:
-        remove_cohort(request.cohort_id)
+        remove_cohort(cohort_id)
         return {"message": "届次删除成功"}
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))

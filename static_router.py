@@ -6,9 +6,11 @@ from fastapi.templating import Jinja2Templates
 from fastapi.responses import HTMLResponse, RedirectResponse
 from typing import Optional
 
+from flask import session
+
 from services.admin import get_all_users_safe_json
-from services.auth import get_current_user, verify_session
-from services.cohorts import get_all_cohorts, get_all_cohorts_as_json, get_classes, get_classes_as_json, get_current_cohort_by_username
+from services.auth import get_current_cohort_id, get_user_by_session_id, verify_session
+from services.students import get_all_cohorts, get_all_cohorts_as_json, get_classes, get_cohort_by_id
 from services.exams import get_all_exam_info, get_exam_info_by_id, get_formatted_exam_info_table
 
 # Configure templates
@@ -35,7 +37,7 @@ def validate_auth_and_cohort(request: Request, require_cohort: bool = True):
         request: FastAPI request object
         require_cohort: Whether to require a cohort selection
     Returns:
-        Tuple of (current_user, current_cohort) if valid
+        Tuple of (session_id, cohort_id) if valid
         Otherwise a RedirectResponse to the login or cohort selection page
     """
     session_id = get_session_id(request)
@@ -44,33 +46,36 @@ def validate_auth_and_cohort(request: Request, require_cohort: bool = True):
         # No session ID found, redirect to login
         return RedirectResponse(url="/login", status_code=302)
     
-    # Check authentication
-    current_user = get_current_user(session_id)
-    if not current_user or not current_user.username:
-        return RedirectResponse(url="/login", status_code=302)
-    
     # Check cohort selection if required
-    current_cohort = None
+    cohort_id = None
     if require_cohort:
         try:
-            current_cohort = get_current_cohort_by_username(current_user.username)
+            cohort_id = get_current_cohort_id(session_id)
         except ValueError:
             # No cohort assigned, redirect to cohort selection
             return RedirectResponse(url="/cohorts", status_code=302)
         
-        if not current_cohort:
+        if not cohort_id:
             return RedirectResponse(url="/cohorts", status_code=302)
+        
+    cohort = get_cohort_by_id(cohort_id) if cohort_id else None
     
-    return current_user, current_cohort
+    try:
+        user = get_user_by_session_id(session_id)
+    except ValueError:
+        return RedirectResponse(url="/login", status_code=302)
+    
+    return session_id, user, cohort
 
 @router.get("/", response_class=HTMLResponse)
 async def root(request: Request):
     """Main application page with authentication and cohort checks"""
-    session_id = get_session_id(request)
+    
     auth_result = validate_auth_and_cohort(request)
+    
     if isinstance(auth_result, RedirectResponse):
         return auth_result
-    current_user, current_cohort = auth_result
+    
     # User is authenticated and has cohort selected, redirect to exam list
     return RedirectResponse(url="/exams", status_code=302)
 
@@ -86,7 +91,8 @@ async def cohort_selection_page(request: Request):
     if isinstance(auth_result, RedirectResponse):
         return auth_result
     
-    current_user, _ = auth_result
+    session_id, current_user, _ = auth_result
+
     return templates.TemplateResponse("cohorts.html", {
         "request": request, 
         "current_user": current_user,
@@ -97,17 +103,20 @@ async def cohort_selection_page(request: Request):
 async def exam_list_page(request: Request):
     """Exam list page"""
     auth_result = validate_auth_and_cohort(request)
+    
     if isinstance(auth_result, RedirectResponse):
         return auth_result
+
+    session_id, current_user, cohort = auth_result
     
-    current_user, current_cohort = auth_result
-    if not current_cohort:
+    if not cohort:
         return RedirectResponse(url="/cohorts", status_code=302)
+    
     return templates.TemplateResponse("exams.html", {
         "request": request,
         "current_user": current_user,
-        "current_cohort": current_cohort,
-        "exams": get_formatted_exam_info_table(current_cohort.id)
+        "current_cohort": cohort,
+        "exams": get_formatted_exam_info_table(cohort.id)
     })
 
 @router.get("/exams/{exam_id}", response_class=HTMLResponse)
@@ -117,7 +126,11 @@ async def exam_detail_page(request: Request, exam_id: int):
     if isinstance(auth_result, RedirectResponse):
         return auth_result
     
-    current_user, current_cohort = auth_result
+    session_id, current_user, current_cohort = auth_result
+    
+    if not current_cohort:
+        return RedirectResponse(url="/cohorts", status_code=302)
+    
     return templates.TemplateResponse("exam_detail.html", {
         "request": request,
         "exam_id": exam_id,
@@ -132,7 +145,11 @@ async def exam_upload_page(request: Request):
     if isinstance(auth_result, RedirectResponse):
         return auth_result
     
-    current_user, current_cohort = auth_result
+    session_id, current_user, current_cohort = auth_result
+    
+    if not current_cohort:
+        return RedirectResponse(url="/cohorts", status_code=302)
+    
     return templates.TemplateResponse("add_exam.html", {
         "request": request,
         "current_user": current_user,
@@ -146,7 +163,8 @@ async def export_page(request: Request):
     if isinstance(auth_result, RedirectResponse):
         return auth_result
     
-    current_user, current_cohort = auth_result
+    session_id, current_user, current_cohort = auth_result
+    
     return templates.TemplateResponse("export.html", {
         "request": request,
         "current_user": current_user,
@@ -160,7 +178,8 @@ async def trends_page(request: Request):
     if isinstance(auth_result, RedirectResponse):
         return auth_result
     
-    current_user, current_cohort = auth_result
+    session_id, current_user, current_cohort = auth_result
+    
     return templates.TemplateResponse("trends.html", {
         "request": request,
         "current_user": current_user,
@@ -174,7 +193,8 @@ async def admin_page(request: Request):
     if isinstance(auth_result, RedirectResponse):
         return auth_result
     
-    current_user, current_cohort = auth_result
+    session_id, current_user, current_cohort = auth_result
+    
     if current_user.role != "admin":
         return RedirectResponse(url="/", status_code=302)
     
@@ -192,7 +212,7 @@ async def view_exam_page(request: Request):
     if isinstance(auth_result, RedirectResponse):
         return auth_result
     
-    current_user, current_cohort = auth_result
+    session_id, current_user, current_cohort = auth_result
     exam_id = request.query_params.get("id")
     
     if not exam_id:
@@ -223,22 +243,18 @@ async def export_exam_page(request: Request):
     if isinstance(auth_result, RedirectResponse):
         return auth_result
     
-    current_user, current_cohort = auth_result
-    exam_id = request.query_params.get("id")
-    
-    if not exam_id:
-        return RedirectResponse(url="/exams", status_code=302)
+    session_id, current_user, current_cohort = auth_result
     
     if not current_cohort:
         return RedirectResponse(url="/cohorts", status_code=302)
     
     try:
-        exam_info = get_exam_info_by_id(current_cohort.id, int(exam_id))
         return templates.TemplateResponse("export_exam.html", {
             "request": request,
             "current_user": current_user,
             "current_cohort": current_cohort,
             "exam_infos": get_all_exam_info(current_cohort.id),
+            "classes": get_classes(current_cohort.id)
         })
     except Exception as e:
         return templates.TemplateResponse("error.html", {
