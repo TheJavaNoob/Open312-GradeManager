@@ -35,6 +35,7 @@ from database.database_reading import (
 )
 from database.database_writing import erase_user_by_username, write_new_user
 from database.database_management import add_cohort_database, remove_cohort_database
+from reports.data_formatting import format_user_role
 from services.auth import hash_password
 
 
@@ -107,7 +108,7 @@ def get_all_users_safe_json() -> str:
         safe_user = {
             "uuid": user.uuid,
             "username": user.username,
-            "role": user.role.value,  # Convert UserRole to string
+            "role": format_user_role(user.role),  
             "created_at": user.created_at.isoformat()
         }
         safe_users.append(safe_user)

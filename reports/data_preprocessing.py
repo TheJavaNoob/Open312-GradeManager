@@ -17,7 +17,8 @@ from reports.data_formatting import format_combo_string, format_subject_name, ge
 def preprocess_and_save_data(df_raw, exam_name, exam_date, creator):
     df, grade_level, has_subject_selection, subjects_included, classes_included, cols_to_read = parse_headers(df_raw)
 
-    find_or_create_student_record(df, has_subject_selection)
+    updated_record_count = find_or_create_student_record(df, has_subject_selection)
+    
     grade_records, statistics_records = generate_score_statistic_records(df, has_subject_selection, grade_level, subjects_included, cols_to_read)
 
     exam_info = ExamInfo(
@@ -47,7 +48,7 @@ def preprocess_and_save_data(df_raw, exam_name, exam_date, creator):
     # Write classes in exam
     write_classes_table(classes_included)
     
-    return exam_id
+    return exam_id, subjects_included, updated_record_count
     
 
 def parse_headers(df_raw):
@@ -80,10 +81,18 @@ def parse_headers(df_raw):
 def parse_name(df_raw, df, headers):
     if "姓名" in headers and not df_raw["姓名"].empty:
         df[("name","")] = df_raw["姓名"]
+        print(df[("name","")])
+        
+        if df[("name","")].isnull().any():
+            line_num = df[("name","")].isnull().idxmax() + 1
+            raise ValueError(f"[第{line_num}行] 姓名列中存在空值")
+        
         if df[("name","")].duplicated().any():
-            raise ValueError("姓名列中存在重复的姓名，请检查数据")
+            dupe_mask = df[("name","")].duplicated(keep=False)
+            duplicated_names = df.loc[dupe_mask, ("name", "")].unique()
+            raise ValueError(f"姓名列中存在重复的姓名: {', '.join(duplicated_names)}")
     else:
-        raise ValueError("未找到姓名列")
+        raise ValueError("未找到姓名列，请确认第一行包含所有表头")
 
 def parse_student_number(df_raw, df, format_str):
     """
@@ -97,20 +106,24 @@ def parse_student_number(df_raw, df, format_str):
     num_digits = len(full_student_number_format)
     full_student_number_col:pd.Series | None = None
     
-    
     if f"{num_digits}位学号" in headers and not df_raw[f"{num_digits}位学号"].empty:
         full_student_number_col = df_raw[f"{num_digits}位学号"]
     elif "学号" in headers and not df_raw["学号"].empty:
         student_number = str(df_raw["学号"].iloc[0])
+        
         if len(student_number) == num_digits:
             full_student_number_col = df_raw["学号"]
         else:
-            raise ValueError(f"未找到有效的{num_digits}位学号列")
+            raise ValueError(f"{num_digits}位学号列的长度不匹配")
+        
     else:
         raise ValueError(f"未找到{num_digits}位学号列")
     
     if full_student_number_col is None:
         raise ValueError(f"未找到有效的{num_digits}位学号列")
+    
+    if full_student_number_col.isnull().any():
+        raise ValueError(f"学号列中存在空值，请检查数据")
 
     # Parse the full student number into class_id, student_number, and grade_level
     grade_level_mask = [i for i, char in enumerate(format_str) if char == 'g']
@@ -118,7 +131,7 @@ def parse_student_number(df_raw, df, format_str):
     student_number_mask = [i for i, char in enumerate(format_str) if char == 's']
     
     if len(class_id_mask) > 2 or len(student_number_mask) > 2 or len(grade_level_mask) > 2:
-        raise ValueError("学号格式字符串错误")
+        raise ValueError("学号格式错误")
     
     full_student_number_col = full_student_number_col.astype(str)
     
@@ -275,14 +288,17 @@ def parse_combo_string(combo_str: str) -> Combo:
     except ValueError:
         raise ValueError(f"无效的选科组合: {combo_str}")
     
-def find_or_create_student_record(df: pd.DataFrame, has_subject_selection) -> None:
+def find_or_create_student_record(df: pd.DataFrame, exam_info) -> int:
     """
     Side Effects:
         Updates the DataFrame with student numbers from existing records or creates new records.
         May write new Person and StudentRecord entries to the database.
     """
+    has_subject_selection = exam_info.has_subject_selection
+    
     student_records_dict = read_student_records_by_names_as_dict(df[("name","")].tolist())
-    debug_total_record_count = 0
+    updated_record_count = 0
+    
     
     for name, record in student_records_dict.items():
         record: Optional[StudentRecord]
@@ -299,20 +315,23 @@ def find_or_create_student_record(df: pd.DataFrame, has_subject_selection) -> No
                 student_number=row[("student_number", "")],
                 name=name,
                 subject_combination=row[("subject_combination", "")] if ("subject_combination", "") in row else Combo.NONE,
-                created_at=pd.Timestamp.now()
+                created_at=exam_info.exam_date
             )
             if not compare_student_record(record, new_record, has_subject_selection):
                 # Update existing record, new_record.id will be overwritten
                 student_record_id = write_student_record(new_record)
-                new_person = Person(
-                    id=record.person_id,
-                    name=name,
-                    latest_record_id=student_record_id
-                )
-                # Update person record with latest student record ID
-                write_or_overwrite_person(new_person)
                 
-                debug_total_record_count += 1
+                # Only update the person record if the new record is newer than the existing one
+                if record.created_at <= exam_info.exam_date:
+                    new_person = Person(
+                        id=record.person_id,
+                        name=name,
+                        latest_record_id=student_record_id
+                    )
+                    # Update person record with latest student record ID
+                    write_or_overwrite_person(new_person)
+                
+                updated_record_count += 1
             
             df.loc[row_index, ("student_record_id", "")] = student_record_id
         else:
@@ -331,18 +350,19 @@ def find_or_create_student_record(df: pd.DataFrame, has_subject_selection) -> No
                 student_number=row[("student_number", "")],
                 name=name,
                 subject_combination= row[("subject_combination", "")] if ("subject_combination", "") in row else Combo.NONE,
-                created_at=pd.Timestamp.now()
+                created_at=exam_info.exam_date
             )
             student_record_id = write_student_record(new_record)
             new_person.latest_record_id = student_record_id
             # Update the person record with the latest student record ID
             write_or_overwrite_person(new_person)
             
-            debug_total_record_count += 1
+            updated_record_count += 1
             
             df.loc[row_index, ("student_record_id", "")] = student_record_id
             
-    print(f"Total student records added: {debug_total_record_count}")
+    print(f"Total student records added: {updated_record_count}")
+    return updated_record_count
             
 def compare_student_record(old: StudentRecord, new: StudentRecord, has_subject_selection) -> bool:
     base = (
@@ -351,7 +371,7 @@ def compare_student_record(old: StudentRecord, new: StudentRecord, has_subject_s
         old.student_number == new.student_number and
         old.name == new.name
     )
-    if not has_subject_selection:
+    if not has_subject_selection or new.subject_combination == Combo.NONE:
         # Exception: We don't consider a change in subject combination if the new one is NONE
         # Because this may be an incomplete exam where subject combination is not applicable
         return base

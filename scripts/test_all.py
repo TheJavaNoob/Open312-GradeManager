@@ -58,7 +58,8 @@ for file in files_sorted:
         
         print(f"Processing file: {file.name}")
         mock_exam_name = file.stem
-        mock_exam_date = datetime.now().isoformat()
+        mock_exam_date = datetime(2024, 5, 10)
+        #datetime.now().isoformat()
         mock_creator = "林昊翔"
 
         print(file.as_posix())

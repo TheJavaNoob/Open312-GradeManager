@@ -1,13 +1,23 @@
 import statistics
 from typing import List
 import pandas as pd
+from models.auth_models import UserRole
 from models.grades_models import ScoreType, Combo, StatisticType
 from models.subject_dataclass_helpers import get_subjects_from_total, is_total, tocol
 
-def format_included_subjects(subject_ids: List[ScoreType]) -> str:
+# Auth related formatting functions
+def format_user_role(role: UserRole):
+    """Format UserRole to string"""
+    if role == UserRole.ADMIN:
+        return "管理员"
+    elif role == UserRole.USER:
+        return "用户"
+    else:
+        return "未知"
+
+def format_included_subjects(subject_ids: set[ScoreType]) -> str:
     if not subject_ids:
         return "无科目"
-    subject_ids.sort()
     if subject_ids == get_subjects_from_total(ScoreType.TOTAL3, Combo.NONE):
         return "三科"
     elif subject_ids == get_subjects_from_total(ScoreType.TOTAL9, Combo.NONE):
@@ -203,7 +213,12 @@ def format_table_data(df, exam_info, format_str):
     
     if ("student_number", "") in df.columns:
         df[("student_number", "")] = df.apply(
-            lambda row: format_full_student_number(row, grade_level, format_str),
+            lambda row: format_full_student_number(
+                row[("class_id", "")], 
+                row[("student_number", "")], 
+                grade_level, 
+                format_str
+            ),
             axis=1
         )
     
@@ -217,13 +232,13 @@ def format_table_data(df, exam_info, format_str):
             lambda x: format_class_name(x)
         )
 
-def format_full_student_number(row, grade_level, format_str):
+def format_full_student_number(class_id, student_number, grade_level, format_str):
     full_student_number = format_str
     if "cc" in format_str:
-        class_id_2dig = str(row[("class_id", "")]).zfill(2)
+        class_id_2dig = str(class_id).zfill(2)
         full_student_number = full_student_number.replace("cc", class_id_2dig)
     if "ss" in format_str:
-        student_number_2dig = str(row[("student_number", "")]).zfill(2)
+        student_number_2dig = str(student_number).zfill(2)
         full_student_number = full_student_number.replace("ss", student_number_2dig)
     
     if "gg" in format_str:

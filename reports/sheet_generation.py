@@ -1,3 +1,4 @@
+from aem import con
 import pandas as pd
 import numpy as np
 from typing import Optional
@@ -13,7 +14,7 @@ from models.subject_dataclass_helpers import (
 )
 from reports.data_formatting import format_subject_name, format_table_data
 
-def generate_class_statistics(df, exam_info: ExamInfo):
+def build_class_dataframe(df, exam_info: ExamInfo):
     """
     Returns:
         df with class statistics added.
@@ -97,7 +98,7 @@ def generate_class_statistics(df, exam_info: ExamInfo):
     # end for score_type
     return df_class
 
-def generate_segemented_class_statistics(df, exam_info: ExamInfo):
+def build_segmented_dataframe(df, exam_info: ExamInfo):
     """
     Returns:
         df with segmented class statistics added.
@@ -163,7 +164,7 @@ def generate_segemented_class_statistics(df, exam_info: ExamInfo):
 
     return df_segmented
 
-def get_subsheet_dataframes(subsheet: SubsheetType, df: pd.DataFrame, exam_info: ExamInfo):
+def get_subsheet_subdataframes(subsheet: SubsheetType, df: pd.DataFrame, exam_info: ExamInfo):
     subjects_included = exam_info.subjects_included
     totals_included = exam_info.totals_included
     has_subject_selection = exam_info.has_subject_selection
@@ -252,7 +253,7 @@ def get_subsheet_dataframes(subsheet: SubsheetType, df: pd.DataFrame, exam_info:
     
     return target_dataframes, name
 
-def generate_subsheets(df, subsheets_included: list[SubsheetType], exam_info: ExamInfo):
+def build_subsheet_dataframes(df, subsheets_included: list[SubsheetType], exam_info: ExamInfo):
     """
     Generates subsheets based on the provided subsheets_included list.
     Each subsheet is generated based on the exam_info and the current DataFrame df.
@@ -260,11 +261,10 @@ def generate_subsheets(df, subsheets_included: list[SubsheetType], exam_info: Ex
     subsheets: list[tuple[str, pd.DataFrame]] = []
     
     for subsheet in subsheets_included:
-        subsheet_type = subsheet.subsheet_type
         cutoff: Optional[int] = subsheet.cutoff
         
         # Get target DataFrames and sort column
-        target_dataframes, name = get_subsheet_dataframes(subsheet, df, exam_info)
+        target_dataframes, name = get_subsheet_subdataframes(subsheet, df, exam_info)
         
         # Initialize the result DataFrame
         df_result = pd.DataFrame()
@@ -281,7 +281,7 @@ def generate_subsheets(df, subsheets_included: list[SubsheetType], exam_info: Ex
             ], axis=1)
         
         # Apply cutoff if specified
-        if cutoff is not None and len(df_result) > cutoff:
+        if cutoff is not None and len(df_result) > cutoff and cutoff > 0:
             df_result = df_result.head(cutoff)
         
         # Add to subsheets with appropriate name
@@ -289,7 +289,7 @@ def generate_subsheets(df, subsheets_included: list[SubsheetType], exam_info: Ex
 
     return subsheets
 
-def generate_absence_sheet(df, exam_info: ExamInfo):
+def build_absence_dataframe(df, exam_info: ExamInfo):
     # Unpack needed info
     has_subject_selection = exam_info.has_subject_selection
     grade_level = exam_info.grade_level
@@ -320,3 +320,86 @@ def generate_absence_sheet(df, exam_info: ExamInfo):
     
     df_absence = pd.concat([df_absence, pd.DataFrame(absence_data)], ignore_index=True)
     return df_absence
+
+def build_trend_dataframe(list_exam_data: list[tuple[pd.DataFrame, ExamInfo]], student_name: str) -> pd.DataFrame:
+    """
+    Generates a trend sheet for a specific student across multiple exams.
+    Each row is a subject, each column is an exam.
+    """
+    # Run through all exam info to determine subjects
+    score_types_included = set()
+    for _, exam_info in list_exam_data:
+        if exam_info.subjects_included is not None:
+            score_types_included.update(exam_info.subjects_included)
+            
+            if exam_info.totals_included is not None:
+                score_types_included.update(exam_info.totals_included)
+            
+                
+    score_types_included = sorted(list(score_types_included))
+    
+    # Initialize df
+    df_trend = pd.DataFrame(
+            columns=[exam_info.id for df, exam_info in list_exam_data]
+        )
+    df_trend.index = pd.MultiIndex(levels=[[],[]], codes=[[],[]], names=["score_type", "statistic_type"])
+
+    for df, exam_info in list_exam_data:
+        if student_name not in df["name"].values:
+            continue
+        
+        student_row = df[df["name"] == student_name]
+        
+        if student_row.empty:
+            continue
+        
+        student_row = student_row.iloc[0]  # Get the first row, should only be one
+        
+        # Run through each subject and fill in the trend DataFrame
+        for score_type in score_types_included:
+            score_tag = get_score_tag(exam_info, score_type)
+            
+            # Populate scores and totals
+            if (tocol(score_type), score_tag) not in df.columns:
+                continue
+            
+            score = student_row.at[(tocol(score_type), score_tag)]
+            df_trend.at[(score_type, score_tag), exam_info.id] = score
+
+            # Populate grade rank
+            if (tocol(score_type), "grade_rank") not in df.columns:
+                continue
+            grade_rank = student_row.at[(tocol(score_type), "grade_rank")]
+            
+            df_trend.at[(score_type, "grade_rank"), exam_info.id] = grade_rank
+            
+            
+    # Drop all empty rows
+    df_trend.dropna(how='all', inplace=True, axis=0)
+    
+    # Sort level 0 by score type
+    df_trend = df_trend.sort_index(level=0, sort_remaining=False)
+    # Sort level 1 by:
+
+
+    df_trend = df_trend.reindex(index=sorted(df_trend.index, key=make_index_key))
+
+    # Reindex level 0 to string
+    df_trend.index = pd.MultiIndex.from_tuples(
+        [(tocol(ScoreType(score_type)), score_tag) for score_type, score_tag in df_trend.index],
+        names=["score_type", "statistic_type"]
+    )
+    
+    # Reindex columns to exam name
+    # Note: this is not done earlier because names may not be unique, and non-ascii name lookup may be risky
+    df_trend.columns = pd.Index([exam_info.name for _, exam_info in list_exam_data], name="exam_id")
+
+    return df_trend
+
+def make_index_key(row_index: tuple):
+    level2_keys = ["original_score", "normalized_score", "total_score", "grade_rank"]
+    
+    return (
+        row_index[0], 
+        level2_keys.index(row_index[1]) if row_index[1] in level2_keys else len(level2_keys)
+    )

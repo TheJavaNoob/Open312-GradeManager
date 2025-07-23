@@ -36,13 +36,13 @@
 <div class="main-content">
     <div class="form-row">
         <h2 style="flex-grow: 1;">用户管理</h2>
-        <button class="create-btn" onclick="javascript:addUser()">添加用户</button>
+        <button class="create-btn" onclick="javascript:didClickAddUser()">添加用户</button>
     </div>
     <table id="users-table"></table>
     <hr>
     <div class="form-row">
         <h2 style="flex-grow: 1;">届次管理</h2>
-        <button class="create-btn" onclick="javascript:addCohort()">添加届次</button>
+        <button class="create-btn" onclick="javascript:didClickAddCohort()">添加届次</button>
     </div>
     <table id="cohorts-table"></table>
     {% if not cohorts %}
@@ -109,7 +109,6 @@
     // Initialize table data from server
     var usersData = {{ users|safe }};
     var cohortsData = {{ cohorts|safe }};
-    console.log(cohortsData);
     
     async function deleteUser(username) {
         if (confirm(`确定要删除用户 ${username} 吗？`)) {
@@ -133,37 +132,47 @@
             }
         }
     }
-    function addUser(){
+    async function addUser(username, password, role) {
+        const data = {
+                username: username,
+                password: password,
+                role: role
+            };
+        const response = await fetch('/api/admin/add_user', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+        });
+        const result = await response.json();
+        if (response.ok) {
+            alert('用户添加成功');
+            window.location.reload();
+        } else {
+            alert('添加用户失败，' + (result.detail || '未知错误'));
+        }
+    }
+
+    function didClickAddUser(){
         document.querySelector('#add-user-modal').style.display = 'flex';
         document.getElementById('add-user-form').reset();
         document.getElementById('new-username').focus();
         document.getElementById('add-user-form').onsubmit = async function(event) {
             event.preventDefault();
-            const data = {
-                username: document.getElementById('new-username').value,
-                password: document.getElementById('new-password').value,
-                role: document.getElementById('new-role').value
-            };
-            if (!data.username || !data.password) {
+            const username = document.getElementById('new-username').value;
+            const password = document.getElementById('new-password').value;
+            const role = document.getElementById('new-role').value;
+            if (!username || !password) {
                 alert('用户名和密码不能为空');
                 return;
             }
-            const response = await fetch('/api/admin/add_user', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(data)
-            });
-            const result = await response.json();
-            if (response.ok) {
-                alert('用户添加成功');
-                window.location.reload();
-            } else {
-                alert(result.detail || '添加用户失败，请重试');
-            }
+            addUser(username, password, role);
         };
     }
+
+    // Cohort management functions
+
     function deleteCohort(cohortId) {
         if (confirm("确定要删除该届次吗？")) {
             fetch(`/api/admin/cohorts/${cohortId}`, {
@@ -177,7 +186,8 @@
                     alert("届次删除成功");
                     window.location.reload();
                 } else {
-                    alert("删除届次失败，请稍后再试");
+                    const result = await response.json();
+                    alert("删除届次失败，" + (result.detail || '未知错误'));
                 }
             })
             .catch(error => {
@@ -186,38 +196,40 @@
             });
         }
     }
-    function addCohort() {
+    async function addCohort(year, cohortId, cohortName) {
+        const data = {
+            cohort_id: cohortId,
+            cohort_name: cohortName
+        };
+        const response = await fetch('/api/admin/add_cohort', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+        });
+        const result = await response.json();
+        if (response.ok) {
+            alert(`${cohortName} 添加成功`);
+            window.location.reload();
+        } else {
+            alert('添加届次失败，' + (result.detail || '未知错误'));
+        }
+    }
+    function didClickAddCohort() {
         document.querySelector('#add-cohort-modal').style.display = 'flex';
         document.getElementById('add-cohort-form').reset();
         document.getElementById('new-cohort-year').focus();
         document.getElementById('add-cohort-form').onsubmit = async function(event) {
             event.preventDefault();
-            // Check if year is a valid number
             const year = document.getElementById('new-cohort-year').value;
             if (!year || isNaN(year) || year < 2000 || year > 2100) {
                 alert('请输入有效的年份（2000-2100）');
                 return;
             }
-            const cohort_id = year + document.getElementById('new-cohort-grade').value;
+            const cohortId = year + document.getElementById('new-cohort-grade').value;
             const cohortName = `${year}年${document.getElementById('new-cohort-grade').value === 'c' ? '初中' : '高中'}`;
-            const data = {
-                cohort_id: cohort_id,
-                cohort_name: cohortName
-            };
-            const response = await fetch('/api/admin/add_cohort', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(data)
-            });
-            const result = await response.json();
-            if (response.ok) {
-                alert(`${cohortName} 添加成功`);
-                window.location.reload();
-            } else {
-                alert(result.detail || '添加届次失败，请重试');
-            }
+            addCohort(year, cohortId, cohortName);
         };
     }
     document.addEventListener("DOMContentLoaded", function () {
@@ -240,7 +252,10 @@
             columns: [
                 { title: "用户名", field: "username", width: 150 },
                 { title: "权限", field: "role", width: 150 },
-                { title: "创建日期", field: "created_at", width: 200 },
+                { title: "创建日期", field: "created_at", width: 200 , formatter: "datetime", formatterParams: {
+                    outputFormat: "YYYY-MM-DD",
+                    invalidPlaceholder: "(无效日期)"
+                }},
                 { title: "操作", formatter: deleteUserButton, width: 100, align: "center" }
             ]
         });

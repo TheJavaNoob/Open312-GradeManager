@@ -1,11 +1,15 @@
+import enum
 from tracemalloc import start
 from turtle import st, width
 import openpyxl
 import openpyxl.styles
 import openpyxl.utils
 from sqlalchemy import column
+from streamlit import form
 from models.exams_models import ExamInfo
-from reports.data_formatting import format_class_name, get_translation_dict
+from models.grades_models import StudentRecord
+from models.subject_dataclass_helpers import tocol
+from reports.data_formatting import format_class_name, format_combo_string, format_full_student_number, format_subject_name, get_translation_dict
 import pandas as pd
 
 def assemble_exam_workbook(df_dict, cohort_name, exam_info):
@@ -40,6 +44,83 @@ def assemble_exam_workbook(df_dict, cohort_name, exam_info):
 
     return wb
 
+def assemble_trends_workbook(list_trend_data, grade_level):
+    """
+    Assemble the trends workbook from a list of DataFrames.
+    Each DataFrame corresponds to a student's trend data.
+    """
+    wb = openpyxl.Workbook()
+
+    # Remove the default sheet created by openpyxl
+    if "Sheet" in wb.sheetnames:
+        wb.remove(wb["Sheet"])
+
+    for idx, trend_data in enumerate(list_trend_data):
+        student_record:StudentRecord = trend_data["student"]
+        df_trend = trend_data["dataframe"]
+
+        ws = wb.create_sheet(title=student_record.name)
+        format_excel_headers(df_trend, compress=True)
+        generate_trend_sheet(ws, df_trend, student_record, grade_level)
+    
+    return wb
+
+def generate_trend_sheet(ws, df_trend, student_record: StudentRecord, grade_level):
+    # Write student metadata
+    ws['A1'] = "姓名"
+    ws['B1'] = student_record.name
+
+    ws['A2'] = "学号"
+    ws['B2'] = format_full_student_number(student_record.class_id, student_record.student_number, grade_level=grade_level, format_str="gccss")
+
+    ws['A3'] = "选科组合"
+    ws['B3'] = format_combo_string(student_record.subject_combination)
+
+    start_row = 5  # Start writing data from row 5
+
+    # Write the header row, starting from column 3
+    for col_idx, header in enumerate(df_trend.columns, start=3):
+        cell = ws.cell(row=start_row, column=col_idx, value=header)
+        cell.alignment = openpyxl.styles.Alignment(horizontal="center")
+        cell.font = openpyxl.styles.Font(bold=True)
+        ws.column_dimensions[openpyxl.utils.get_column_letter(col_idx)].width = calculate_column_width(header)
+    
+    # Write index columns, starting from start_row
+    for idx, (score_type, statistic_type) in enumerate(df_trend.index, start=start_row + 1): # Leave 1 for headers
+        cell1 = ws.cell(row=idx, column=1, value=score_type)
+        cell2 = ws.cell(row=idx, column=2, value=statistic_type)
+        
+        cell1.alignment = openpyxl.styles.Alignment(vertical="center")
+        cell2.alignment = openpyxl.styles.Alignment(vertical="center")
+        
+        cell1.font = openpyxl.styles.Font(color="FF0000", bold=True)
+        cell2.font = openpyxl.styles.Font(color="FF0000", bold=True)
+
+
+    # Merge cells for first column (score type)
+    score_types = [score_type for score_type, _ in df_trend.index]
+    merge_cells_by_value(ws, score_types, start_row + 1, 1, direction='column')
+
+    # Write the DataFrame to the worksheet
+    for r_idx, ((subject, score_type), row) in enumerate(df_trend.iterrows(), start=start_row + 1):
+        for c_idx, value in enumerate(row, start=3):
+            # Leave first row for metadata, second row for headers
+            ws.cell(row=r_idx, column=c_idx, value=value)
+            
+    # Align everything center, all borders
+    for col in ws.columns:
+        for r_idx, cell in enumerate(col, start=start_row):
+            if cell.value is not None and not pd.isna(cell.value):
+                cell.alignment = openpyxl.styles.Alignment(horizontal="center")
+                cell.border = openpyxl.styles.Border(
+                    left=openpyxl.styles.Side(style='thin'),
+                    right=openpyxl.styles.Side(style='thin'),
+                    top=openpyxl.styles.Side(style='thin'),
+                    bottom=openpyxl.styles.Side(style='thin')
+                )
+                
+    
+
 def format_excel_headers(df, compress: bool = False):
     translation_dict = get_translation_dict()
     
@@ -73,7 +154,6 @@ def generate_main_sheet(df, ws, exam_info: ExamInfo, cohort_name):
     ws.title = "年级成绩大表"
     has_subject_selection = exam_info.has_subject_selection
     
-    data_start = 5  if has_subject_selection else 4
     font_emphasis = openpyxl.styles.Font(color="FF0000", bold=True, size=12)
     
     # Additional information row (row 1)
@@ -86,6 +166,8 @@ def generate_main_sheet(df, ws, exam_info: ExamInfo, cohort_name):
     ws['C1'] = cohort_name
     ws['C1'].alignment = openpyxl.styles.Alignment(horizontal="center")
     ws['C1'].font = font_emphasis
+    
+    data_start = 5  if has_subject_selection else 4
     ws.merge_cells(start_row=1, start_column=3, end_row=1, end_column=data_start - 1)
     
     ws.row_dimensions[1].height =25
@@ -115,26 +197,8 @@ def generate_main_sheet(df, ws, exam_info: ExamInfo, cohort_name):
         ws.column_dimensions['C'].width = calculate_column_width(cohort_name)
 
     # Merge cells for row 2
-    start_col = 1
-    merge_start = start_col
-    previous_value = None
-    for col_idx in range(start_col, len(df.columns) + start_col):
-        value = df.columns[col_idx - start_col][0]
-        if value != previous_value:
-            if previous_value is not None and merge_start < col_idx - 1:
-                ws.merge_cells(
-                    start_row=2, start_column=merge_start,
-                    end_row=2, end_column=col_idx - 1
-                )
-            previous_value = value
-            merge_start = col_idx
-
-    # Merge the last block if needed
-    if previous_value is not None and merge_start <= col_idx - 1:
-        ws.merge_cells(
-            start_row=2, start_column=merge_start,
-            end_row=2, end_column=col_idx
-        )
+    top_headers = [top for top, _ in df.columns]
+    merge_cells_by_value(ws, top_headers, 2, 1, direction='row')
     
     # Vertically merge header for the first few columns
     for col in range(1, data_start):
@@ -146,7 +210,7 @@ def generate_main_sheet(df, ws, exam_info: ExamInfo, cohort_name):
     # Write data rows
     for idx, row in df.iterrows():
         row_idx = idx + 4  # Start from row 3 to leave space for headers
-        for col_idx, value in enumerate(row, start=start_col):
+        for col_idx, value in enumerate(row, start=1):
             cell = ws.cell(row=row_idx, column=col_idx, value=value)
         
     # Align everything center, all borders
@@ -194,26 +258,8 @@ def generate_class_sheet(df_class, ws):
         
         
     # Merge cells for first column (subject name)
-    start_row = 2
-    merge_start = start_row
-    previous_value = None
-    for row_idx in range(start_row, len(df_class.index) + start_row):
-        value = df_class.index[row_idx - start_row][0]
-        if value != previous_value:
-            if previous_value is not None and merge_start < row_idx - 1:
-                ws.merge_cells(
-                    start_row=merge_start, start_column=1,
-                    end_row=row_idx - 1, end_column=1
-                )
-            previous_value = value
-            merge_start = row_idx
-            
-    # Merge the last block if needed
-    if previous_value is not None and merge_start < row_idx:
-        ws.merge_cells(
-            start_row=merge_start, start_column=1,
-            end_row=row_idx, end_column=1
-        )
+    subjects = [subject for subject, _ in df_class.index]
+    merge_cells_by_value(ws, subjects, 2, 1, direction='column')
             
     # Write data rows
     for idx, ((class_name, subject), row) in enumerate(df_class.iterrows()):
@@ -327,4 +373,48 @@ def calculate_column_width(name):
             else:
                 width += 1
         return max(6, width + 2)
+
+def merge_cells_by_value(ws, values, start_row, start_col, direction='row'):
+    """
+    Merge cells in a worksheet based on consecutive equal values.
+    
+    Args:
+        ws: openpyxl worksheet
+        values: list of values to check for merging
+        start_row: starting row number (1-indexed)
+        start_col: starting column number (1-indexed)
+        direction: 'row' to merge horizontally, 'column' to merge vertically
+    """
+    merge_start = 0
+    previous_value = None
+    
+    for idx, value in enumerate(values):
+        if value != previous_value:
+            if previous_value is not None and merge_start < idx - 1:
+                if direction == 'row':
+                    ws.merge_cells(
+                        start_row=start_row, start_column=start_col + merge_start,
+                        end_row=start_row, end_column=start_col + idx - 1
+                    )
+                else:  # direction == 'column'
+                    ws.merge_cells(
+                        start_row=start_row + merge_start, start_column=start_col,
+                        end_row=start_row + idx - 1, end_column=start_col
+                    )
+            previous_value = value
+            merge_start = idx
+    
+    # Merge the last block if needed
+    if previous_value is not None and merge_start < len(values) - 1:
+        if direction == 'row':
+            ws.merge_cells(
+                start_row=start_row, start_column=start_col + merge_start,
+                end_row=start_row, end_column=start_col + len(values) - 1
+            )
+        else:  # direction == 'column'
+            ws.merge_cells(
+                start_row=start_row + merge_start, start_column=start_col,
+                end_row=start_row + len(values) - 1, end_column=start_col
+            )
+
     

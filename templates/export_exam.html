@@ -39,45 +39,6 @@
     min-height: auto;
 }
 
-/*
-.toggle-checkbox {
-    display: none;
-}
-.button-group {
-    display: inline-flex;
-    border: 1px solid #0d6efd;
-    border-radius: 8px;
-    overflow: hidden;
-}
-.button-group label {
-    padding: 8px 16px;
-    cursor: pointer;
-    user-select: none;
-    transition: background 0.2s, color 0.2s;
-    border-right: 1px solid #0d6efd;
-    color: #0d6efd;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.button-group label:first-of-type {
-    border-top-left-radius: 6px;
-    border-bottom-left-radius: 6px;
-}
-
-.button-group label:last-of-type {
-    border-right: none;
-    border-top-right-radius: 6px;
-    border-bottom-right-radius: 6px;
-}
-
-.toggle-checkbox:checked + label {
-    background: #007bff;
-    color: white;
-}
-*/
-
 .check-group{
     max-width: 100%;
     gap:0;
@@ -89,10 +50,11 @@
     min-width: fit-content;
     margin-right: auto;
 }
-.check-group select{
+.check-group select, input[type="number"] {
     width: fit-content;
     margin-left: 5px;
     flex-grow: 0;
+    height: min-content;
 }
 
 #download-btn {
@@ -116,10 +78,10 @@
 
         <div class="form-row check-group" style="justify-content: left;">
             <label>选择包含的排名表：</label>
-            <input type="checkbox" id="chk-total" class="toggle-checkbox" checked>
+            <input type="checkbox" id="chk-total" class="toggle-checkbox" checked disabled>
             <label for="chk-total">年级总表</label>
 
-            <input type="checkbox" id="chk-class" class="toggle-checkbox">
+            <input type="checkbox" id="chk-class" class="toggle-checkbox" checked disabled>
             <label for="chk-class">班级统计表</label>
 
             <input type="checkbox" id="chk-grade" class="toggle-checkbox">
@@ -139,10 +101,26 @@
             
         </div>
 
+        <div style="padding: 5px 0;"></div>
+
+        <div class="form-row check-group" style="justify-content: left;">
+            <label>更多表格设置：</label>
+
+            <input type="checkbox" id="chk-rank-cutoff" class="toggle-checkbox">
+            <label for="chk-rank-cutoff">排名表显示前</label>
+            <input type="number" id="rank-cutoff" name="rank_cutoff" min="0" max="1000" style="width: 5em;" disabled>
+            <label for="rank-cutoff" style="margin-right: 20px;">名</label>
+
+            <input type="checkbox" id="chk-original" class="toggle-checkbox">
+            <label for="exam-date">仅使用原始分</label>
+
+            <div style="flex-grow: 1;"></div>
+        </div>
+
         <div style="padding: 20px 0;"></div>
 
         <div class="form-row">
-            <button id="download-btn">下载</button>
+            <button id="download-btn">下载成绩报告</button>
         </div>
     </form>
 </div>
@@ -153,15 +131,93 @@
 {% block scripts %}
 <script>
 var selectedFile = null;
-document.getElementById('chk-classes').addEventListener('change', function() {
-    document.getElementById('subsheet-select').disabled = !this.checked;
-});
+
+async function downloadReport() {
+    const examID = document.getElementById('exam-select').value;
+
+    const examName = document.querySelector('#exam-select option:checked').textContent.trim();
+    if (!examID) {
+        alert('请选择一个考试');
+        return;
+    }
+
+    const class_id = parseInt(document.getElementById('subsheet-select').value) || null;
+    const rankCutoff = parseInt(document.getElementById('rank-cutoff').value) || 0;
+    var subsheets_included = [];
+
+    if (document.getElementById('chk-grade').checked) {
+        subsheets_included.push({ subsheet_type: "grade_totals_rank", cutoff: rankCutoff });
+    }
+    if (document.getElementById('chk-subject').checked) {
+        subsheets_included.push({ subsheet_type: "grade_subjects_rank", cutoff: rankCutoff });
+    }
+    if (document.getElementById('chk-classes').checked && class_id) {
+        if(class_id == null || class_id <= 0) {
+            alert('请选择一个班级');
+            document.getElementById('subsheet-select').focus();
+            return;
+        }
+        subsheets_included.push({ subsheet_type: "class_ranks", class_id: class_id, cutoff: rankCutoff });
+    }
+
+    const doUseOriginalScores = document.getElementById('chk-total').checked;
+
+    document.body.style.cursor = 'wait';
+    document.getElementById('download-btn').textContent = '下载中...';
+
+    const url = `/api/exams/download_report/${examID}?`
+
+    const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            exam_id: examID,
+            subsheets_included: subsheets_included,
+            do_use_original_scores: false // Change later
+        })
+    });
+    
+    if( response.ok) {
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${examName}.xlsx`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+    } else {
+        const result = await response.json();
+        console.log(response.text());
+        alert(`下载失败: ${result.detail || '未知错误'}`);
+    }
+
+    document.body.style.cursor = 'default';
+    document.getElementById('download-btn').textContent = '下载成绩报告';
+}
 
 document.addEventListener('DOMContentLoaded', function() {
     const examID = new URLSearchParams(window.location.search).get('id');
     if (examID) {
         document.getElementById('exam-select').value = examID;
     }
+
+    document.getElementById('chk-classes').addEventListener('change', function() {
+        document.getElementById('subsheet-select').disabled = !this.checked;
+    });
+
+    document.getElementById('chk-rank-cutoff').addEventListener('change', function() {
+        document.getElementById('rank-cutoff').disabled = !this.checked;
+    });
+
+    // Handle form submission
+    document.getElementById('add-exam-form').addEventListener('submit', function(event) {
+        event.preventDefault();
+        downloadReport();
+    });
 
     const choices = new Choices('#exam-select', {
         searchEnabled: true,

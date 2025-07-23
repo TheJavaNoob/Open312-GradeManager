@@ -11,11 +11,14 @@ class ExamInfo(BaseModel):
     Fields:
         id: int
         name: str
-        exam_date: Optional[datetime]  # 考试日期
-        grade_level: int
-        has_subject_selection: bool
+        exam_date: Optional[datetime] = None  
+        grade_level: int = Field(ge=1, le=6)  
+        has_subject_selection: bool = False
         creator: str
-        created_at: Optional[datetime]
+        created_at: Optional[datetime] = None
+        subjects_included: Optional[set[ScoreType]] = None
+        totals_included: Optional[set[ScoreType]] = None
+        do_use_original_scores: bool = False
     """
     id: int
     name: str
@@ -41,6 +44,7 @@ class SubsheetType(BaseModel):
     """
     Fields:
         type: str
+        class_id: Optional[int]
         cutoff: Optional[int]
     """
     subsheet_type: str  # "grade_totals_rank", "grade_subjects_rank", "class_ranks"

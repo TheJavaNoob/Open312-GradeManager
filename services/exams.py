@@ -9,21 +9,24 @@ from pandas import read_excel
 
 from database.database_reading import (
     read_all_exam_info,
+    read_cohort_name_by_id,
     read_exam_data_by_id,
     read_exam_info_by_id,
     read_score_types_by_exam_id,
 )
 from database.database_writing import erase_exam_by_id
-from models.exams_models import ExamInfo, GetExamDataResponse, UploadExamResponse
+from models.exams_models import ExamInfo, GetExamDataResponse, SubsheetType, UploadExamResponse
 from reports.data_analysis import analyze_data
 from reports.data_formatting import (
     format_grade_level,
     format_included_subjects,
+    format_subject_name,
     get_translation_dict
 )
 from database.database_conn import open_db
 from reports.data_preprocessing import preprocess_and_save_data
 from reports.excel_reading import read_excel_file
+from reports.excel_writing import assemble_exam_workbook
 
 def get_all_exam_info(cohort_id:str) -> List[ExamInfo]:
     with open_db(cohort_id):
@@ -89,23 +92,21 @@ def upload_exam(cohort_id: str, file: UploadFile, exam_name: str, exam_date: str
     
     df_raw = read_excel_file(file_path)
     
-    # 获取cohort_id并打开数据库
     with open_db(cohort_id):
-        exam_id = preprocess_and_save_data(df_raw, exam_name, exam_date, creator)
-        
-        # Placeholder: Return success for now
-        exam_id = 1  # This will be replaced with actual exam_id from preprocess_and_save_data
+        exam_id, subjects_included, updated_record_count = preprocess_and_save_data(df_raw, exam_name, exam_date, creator)
+
+        response_str = f"考试数据上传成功：\n"
+        response_str += f"发现科目：{"，".join(format_subject_name(subjects_included))}\n"
+        response_str += f"更新了{updated_record_count}条学生记录。\n"
         
         return UploadExamResponse(
             exam_id=exam_id,
-            message="考试数据上传成功"
+            message=response_str
         )
 
 def delete_exam_by_id(cohort_id: str, exam_id: int) -> None:
     with open_db(cohort_id):
         erase_exam_by_id(exam_id)
-
-
 
 def get_exam_data_as_json(cohort_id: str, exam_id: int, do_use_original_scores: bool) -> GetExamDataResponse:
     with open_db(cohort_id):
@@ -155,3 +156,28 @@ def convert_exam_data_to_json(df):
     df.columns = [f"{col[0]}_{col[1]}" if col[1] else col[0] for col in df.columns]
 
     return df.to_json(orient="records", force_ascii=False), json.dumps(tabulator_columns, ensure_ascii=False)
+
+def export_exam_data_to_excel(cohort_id: str, 
+                              exam_id: int, 
+                              subsheets_included: list[SubsheetType],
+                              do_use_original_scores: bool) -> str:
+    
+    # SubsheetType: name:str, cutoff:int
+    
+    with open_db(cohort_id):
+        df, exam_info = read_exam_data_by_id(exam_id)
+        
+        exam_info.do_use_original_scores = do_use_original_scores
+        
+        df_dict = analyze_data(df, exam_info, subsheets_included)
+        
+        wb = assemble_exam_workbook(df_dict, read_cohort_name_by_id(cohort_id), exam_info)
+        
+        # Convert to Excel
+        file_path = f"exports/{exam_info.name}.xlsx"
+        if os.path.exists(file_path):
+            os.remove(file_path)
+            
+        wb.save(file_path)
+        
+    return file_path

@@ -15,6 +15,7 @@ import os
 import pandas as pd
 from typing import List, Optional
 from datetime import datetime
+import numpy as np
 
 from zmq import has
 from models.auth_models import SessionData, UserData, UserRole
@@ -206,7 +207,7 @@ def read_exam_info_by_id(exam_id: int) -> ExamInfo:
     finally:
         cursor.close()
         
-def read_score_types_by_exam_id(exam_id: int) -> List[ScoreType]:
+def read_score_types_by_exam_id(exam_id: int) -> set[ScoreType]:
     conn = _get_cohort_db_connection()  # Replace "default" with actual cohort ID
     
     cursor = conn.cursor()
@@ -217,7 +218,7 @@ def read_score_types_by_exam_id(exam_id: int) -> List[ScoreType]:
         )
         rows = cursor.fetchall()
 
-        return [ScoreType(row[0]) for row in rows]
+        return {ScoreType(row[0]) for row in rows}
     
     finally:
         cursor.close()
@@ -225,7 +226,7 @@ def read_score_types_by_exam_id(exam_id: int) -> List[ScoreType]:
 def read_student_records_by_names_as_dict(names: List[str]) -> dict[str, Optional[StudentRecord]]:
     conn = _get_cohort_db_connection()  # Replace "default" with actual cohort ID
     cursor = conn.cursor()
-
+    
     try:
         # Get latest_record_id from persons table by name, then lookup student_records and join
         # Missing records should be marked as None
@@ -402,5 +403,120 @@ def read_exam_data_by_id(exam_id: int):
         exam_info.subjects_included = set(subjects_included)
 
         return df, exam_info
+    finally:
+        cursor.close()
+
+
+"""
+Read all grade and statistic records for a specific student by person ID and exam IDs.
+"""
+def read_exam_data_by_student(person_id, exam_ids:list[int]):
+    """
+    Returns:
+    - df: pd.DataFrame 
+    - exam_info_list: List of ExamInfo objects for the exams
+    - student_record: StudentRecord object for the student
+    """
+    conn = _get_cohort_db_connection()
+    cursor = conn.cursor()
+
+    try:
+        # Read student records by person ID
+        cursor.execute(
+            "SELECT id, person_id, class_id, student_number, name, subject_combination, created_at FROM student_records WHERE person_id = ?",
+            (person_id,)
+        )
+        result = cursor.fetchone()
+        
+        if not result:
+            raise ValueError(f"找不到与person_id {person_id} 关联的学生记录")
+        
+        student_record = StudentRecord(
+            id=result[0],
+            person_id=result[1],
+            class_id=result[2],
+            student_number=result[3],
+            name=result[4],
+            subject_combination=Combo(result[5]),
+            created_at=datetime.fromisoformat(result[6])
+        )
+        
+        # Read exam info for the given exam IDs
+        cursor.execute(
+            "SELECT id, name, exam_date, grade_level, has_subject_selection, creator, created_at FROM exam_info WHERE id IN ({})".format(
+                ','.join('?' for _ in exam_ids)
+            ),
+            exam_ids
+        )
+        exam_info_rows = cursor.fetchall()
+        if not exam_info_rows:
+            raise ValueError(f"找不到与exam_ids {exam_ids} 关联的考试信息")
+        exam_info_list = []
+        subjects_included = set()  # To collect all subjects across exams
+        
+        for row in exam_info_rows:
+            exam_info_list.append(ExamInfo(
+                id=row[0],
+                name=row[1],
+                exam_date=datetime.fromisoformat(row[2]) if row[2] else None,
+                grade_level=row[3],
+                has_subject_selection=row[4],
+                creator=row[5],
+                created_at=row[6],
+                subjects_included=read_score_types_by_exam_id(row[0])
+            ))
+            subjects_included.update(read_score_types_by_exam_id(row[0]))
+
+        exam_info_list.sort(key=lambda e: e.exam_date if e.exam_date else datetime.min)
+        
+        # Read all grade records for the exams
+        cursor.execute("""
+            SELECT id, exam_id, student_record_id, subject_id, score FROM grade_records 
+            WHERE student_record_id = ? AND exam_id IN ({})
+            """.format(','.join('?' for _ in exam_ids)),
+            (student_record.id, *exam_ids)
+        )
+        grade_records = cursor.fetchall()  
+        
+        # Create grade record mapping
+        grade_record_map = {}
+        for id, exam_id, student_record_id, subject_id, score in grade_records:
+            grade_record = GradeRecord(
+                id=id,
+                exam_id=exam_id,
+                student_record_id=student_record_id,
+                subject_id=ScoreType(subject_id),
+                score=score
+            )
+            
+            if exam_id not in grade_record_map:
+                grade_record_map[exam_id] = []
+            grade_record_map[exam_id].append(grade_record)
+            
+        # Build DataFrame with each row being a subject
+
+        df = pd.DataFrame(
+                columns=[exam.id for exam in exam_info_list],
+                index=[tocol(subject) for subject in subjects_included]
+            )
+        
+        for exam_info in exam_info_list:
+            exam_info:ExamInfo
+            if not exam_info.subjects_included:
+                continue # Should not happen, but just in case
+            
+            for subject in exam_info.subjects_included:
+                subject_name = tocol(subject)
+                grade_record:GradeRecord|None = grade_record_map.get(exam_info.id, None)
+                if not grade_record:
+                    df.at[subject_name, exam_info.id] = np.nan
+                else:
+                    df.at[subject_name, exam_info.id] = float(grade_record.score)
+        
+        # Drop empty rows
+        df = df.dropna(how='all', axis=0)  # Drop rows where all values are NaN
+
+        return df, exam_info_list, student_record
+    
     finally:
         cursor.close()

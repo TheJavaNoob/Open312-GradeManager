@@ -1,10 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
+from fastapi.responses import FileResponse
 from typing import List
+from pydantic import BaseModel
+import os
+from pathlib import Path
 
 from api.auth_api import require_cohort, require_session
 from services.auth import get_user_by_session_id
-from services.exams import get_all_exam_info, get_exam_data_as_json, get_exam_info_by_id, upload_exam, delete_exam_by_id
-from models.exams_models import ExamInfo, GetExamDataResponse, UploadExamResponse
+from services.exams import get_all_exam_info, get_exam_data_as_json, get_exam_info_by_id, upload_exam, delete_exam_by_id, export_exam_data_to_excel
+from models.exams_models import ExamInfo, GetExamDataResponse, UploadExamResponse, SubsheetType
 
 router = APIRouter(prefix="/exams", tags=["Exams"])
 
@@ -27,8 +31,6 @@ def get_exam_by_id_api(exam_id: int,
         if exam is None:
             raise HTTPException(status_code=404, detail="考试不存在")
         return exam
-    except HTTPException:
-        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -53,7 +55,7 @@ def upload_exam_api(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except FileNotFoundError:
-        raise HTTPException(status_code=404, detail="文件未找到，尝试重新上传")
+        raise HTTPException(status_code=404, detail="文件未找到，请尝试重新上传")
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -81,6 +83,47 @@ def get_exam_data_api(exam_id: int,
         response = get_exam_data_as_json(cohort_id, exam_id, do_use_original_scores)
         return response
     
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+class DownloadReportRequest(BaseModel):
+    exam_id: int
+    subsheets_included: List[SubsheetType]
+    do_use_original_scores: bool = False
+
+@router.post("/download_report/{exam_id}")
+def download_exam_report_api(
+    request: DownloadReportRequest,
+    session_id: str = Depends(require_session),
+    cohort_id: str = Depends(require_cohort)
+):
+    try:
+        # Ensure exports directory exists
+        exports_dir = Path("exports")
+        exports_dir.mkdir(exist_ok=True)
+        
+        file_path = export_exam_data_to_excel(
+            cohort_id=cohort_id,
+            exam_id=request.exam_id,
+            subsheets_included=request.subsheets_included,
+            do_use_original_scores=request.do_use_original_scores
+        )
+
+        if not os.path.exists(file_path):
+            raise HTTPException(status_code=500, detail="报告生成失败")
+        
+        filename = os.path.basename(file_path)
+        
+        return FileResponse(
+            path=file_path,
+            filename=filename,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+        
     except FileNotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except ValueError as e:

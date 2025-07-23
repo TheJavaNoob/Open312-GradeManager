@@ -44,18 +44,18 @@ def analyze_data(df, exam_info: ExamInfo, subsheets_included:list[SubsheetType]|
         
     exam_info.totals_included = populate_all_totals(df, exam_info)
     
-    df_absence = generate_absence_sheet(df, exam_info)
+    df_absence = build_absence_dataframe(df, exam_info)
 
     populate_class_grade_ranks(df, exam_info)
 
     # return df, df_absence, df, df
 
-    df_class = generate_class_statistics(df, exam_info)
+    df_class = build_class_dataframe(df, exam_info)
     
-    df_segmented = generate_segemented_class_statistics(df, exam_info)
+    df_segmented = build_segmented_dataframe(df, exam_info)
     
     if subsheets_included is not None:
-        df_subsheets = generate_subsheets(df, subsheets_included, exam_info)
+        df_subsheets = build_subsheet_dataframes(df, subsheets_included, exam_info)
     
     format_table_data(df, exam_info, format_str="gccss")
 
@@ -68,6 +68,19 @@ def analyze_data(df, exam_info: ExamInfo, subsheets_included:list[SubsheetType]|
         "segmented": df_segmented,
         "subsheets": df_subsheets if subsheets_included is not None else None
     }
+
+def analyze_data_for_trend(df, exam_info:ExamInfo):
+    
+    if not exam_info.do_use_original_scores and exam_info.has_subject_selection:
+        populate_normalized_scores(df, exam_info)
+        
+    exam_info.totals_included = populate_all_totals(df, exam_info)
+    
+    populate_class_grade_ranks(df, exam_info)
+
+    df = df.reindex(columns=sorted(df.columns, key=make_column_key))
+    
+    return df
     
 def populate_normalized_scores(df, exam_info: ExamInfo):
     subjects_included = exam_info.subjects_included

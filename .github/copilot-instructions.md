@@ -9,6 +9,8 @@
 - When making API calls, only check for the HTTP status code for errors.
 - Display error messages as they are returned from the API, no need to add more text.
 - Use response.json().detail for error messages.
+- Default to using async/await for API calls
+- Use camel case for JavaScript, kebab case for html, snake case for Python and json
 
 ## API writing guidelines
 - All endpoint functions should have suffix _api to avoid naming conflicts.
