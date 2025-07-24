@@ -78,8 +78,7 @@ def get_subjects_from_total(score_type: ScoreType, combo: Combo|None = None) -> 
     elif score_type == ScoreType.TOTAL4:
         base = {ScoreType.CHINESE, ScoreType.MATH, ScoreType.ENGLISH}
         if not combo or combo == Combo.NONE:
-            raise ValueError("未选科组合不存在四科总分")
-        
+            return base.union({ScoreType.PHYSICS, ScoreType.HISTORY})
         if combo.value & (1 << ScoreType.PHYSICS):
             base.add(ScoreType.PHYSICS)
         else:
@@ -99,6 +98,34 @@ def get_subjects_from_total(score_type: ScoreType, combo: Combo|None = None) -> 
     elif score_type == ScoreType.TOTAL7:
         return get_subjects_from_combo_and_grade_level(Combo.NONE, 1)
     return set()
+
+def infer_totals_included(exam_info:ExamInfo) -> set[ScoreType]:
+    if exam_info.totals_included is not None:
+        return exam_info.totals_included
+    
+    if not exam_info.subjects_included or len(exam_info.subjects_included) <= 1:
+        return set()
+    
+    if exam_info.grade_level <= 3:
+        if get_subjects_from_total(ScoreType.TOTAL7).issubset(exam_info.subjects_included):
+            return {ScoreType.TOTAL7}
+        else:
+            return {ScoreType.TOTAL_INCOMPLETE}
+    elif exam_info.has_subject_selection:
+        if get_subjects_from_total(ScoreType.TOTAL9).issubset(exam_info.subjects_included):
+            return {ScoreType.TOTAL6, ScoreType.TOTAL4, ScoreType.TOTAL3}
+        elif get_subjects_from_total(ScoreType.TOTAL4).issubset(exam_info.subjects_included):
+            return {ScoreType.TOTAL4, ScoreType.TOTAL3}
+    else:
+        if get_subjects_from_total(ScoreType.TOTAL9).issubset(exam_info.subjects_included):
+            return {ScoreType.TOTAL9, ScoreType.TOTAL3_PHYSICS, ScoreType.TOTAL3_HISTORY, ScoreType.TOTAL3}
+        elif get_subjects_from_total(ScoreType.TOTAL4).issubset(exam_info.subjects_included):
+            return {ScoreType.TOTAL3_PHYSICS, ScoreType.TOTAL3_HISTORY, ScoreType.TOTAL3}
+        
+    if get_subjects_from_total(ScoreType.TOTAL3).issubset(exam_info.subjects_included):
+        return {ScoreType.TOTAL3}
+
+    return {ScoreType.TOTAL_INCOMPLETE}
 
 def tocol(enum: ScoreType|StatisticType) -> str:
     return enum.name.lower()

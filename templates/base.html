@@ -9,6 +9,11 @@
         *{
             font-family: Arial, sans-serif;
         }
+        *,
+        ::after,
+        ::before {
+            box-sizing: border-box
+        }
 
         body {
             display: flex;
@@ -92,6 +97,7 @@
         }
 
         footer {
+            margin-top: 40px;
             background-color: #f8f9fa;
             color: #666;
             font-size: 14px;

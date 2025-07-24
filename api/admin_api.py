@@ -85,13 +85,16 @@ async def get_session_count_api(session_id: str = Depends(require_admin)) -> dic
     count = get_session_count()
     return {"count": count}
 
+class AddCohortRequest(BaseModel):
+    cohort_id: str
+    cohort_name: str
+
 @admin_router.post("/add_cohort")
-async def add_cohort_api(cohort_id: str, 
-                         cohort_name: str,
+async def add_cohort_api(request: AddCohortRequest,
                          session_id: str = Depends(require_admin)):
     """Add a new cohort (admin only)"""
     try:
-        add_cohort(cohort_id, cohort_name)
+        add_cohort(request.cohort_id, request.cohort_name)
         return {"message": "成功添加届次"}
     except ValueError as e:
         # Already exists or invalid input
@@ -99,7 +102,7 @@ async def add_cohort_api(cohort_id: str,
     except Exception as e:
         raise HTTPException(status_code=500, detail="创建届次时发生错误")
 
-@admin_router.delete("/cohorts")
+@admin_router.delete("/cohorts/{cohort_id}")
 async def remove_cohort_api(cohort_id: str,
                             session_id: str = Depends(require_admin)) -> dict:
     """Remove a cohort (admin only)"""

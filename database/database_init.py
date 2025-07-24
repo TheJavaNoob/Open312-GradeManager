@@ -127,7 +127,7 @@ def init_cohort_database(cohort_id:str, cohort_name: str):
             CREATE TABLE exam_info (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
-                exam_date TEXT,
+                exam_date TEXT NOT NULL,
                 grade_level INTEGER NOT NULL CHECK (grade_level BETWEEN 1 AND 6),
                 has_subject_selection BOOLEAN NOT NULL,
                 creator TEXT NOT NULL,
@@ -154,7 +154,8 @@ def init_cohort_database(cohort_id:str, cohort_name: str):
                 student_number INTEGER NOT NULL CHECK (student_number BETWEEN 1 AND 99),
                 name TEXT NOT NULL,
                 subject_combination INTEGER DEFAULT 0,
-                created_at TEXT NOT NULL,
+                grade_level INTEGER NOT NULL CHECK (grade_level BETWEEN 1 AND 6),
+                created_at TEXT NOT NULL
             )
         """)
         

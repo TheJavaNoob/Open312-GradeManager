@@ -139,7 +139,7 @@ def write_exam_info(exam: ExamInfo) -> int:
             """,
             (
                 exam.name,
-                exam.exam_date.isoformat() if exam.exam_date else None,
+                exam.exam_date.isoformat(),
                 exam.grade_level,
                 exam.has_subject_selection,
                 exam.creator,
@@ -171,7 +171,7 @@ def write_or_overwrite_person(person: Person) -> int:
             # If ID is 0, we are inserting a new person
             cursor.execute(
                 """
-                INSERT INTO persons (name, latest_record_id)
+                INSERT OR REPLACE INTO persons (name, latest_record_id)
                 VALUES (?, ?)
                 """,
                 (
@@ -212,8 +212,8 @@ def write_student_record(student_record: StudentRecord) -> int:
     try:
         cursor.execute(
             """
-            INSERT INTO student_records (person_id, class_id, student_number, name, subject_combination, created_at)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO student_records (person_id, class_id, student_number, name, subject_combination, grade_level, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 student_record.person_id,
@@ -221,6 +221,7 @@ def write_student_record(student_record: StudentRecord) -> int:
                 student_record.student_number,
                 student_record.name,
                 student_record.subject_combination.value,
+                student_record.grade_level,
                 student_record.created_at.isoformat()
             )
         )

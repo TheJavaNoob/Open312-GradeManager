@@ -1,14 +1,19 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse
 from typing import List
+from matplotlib.pyplot import cla
 from pydantic import BaseModel
 import os
 from pathlib import Path
 
+from regex import F
+
 from api.auth_api import require_cohort, require_session
+from models.grades_models import ScoreType, StatisticType
 from services.auth import get_user_by_session_id
 from services.exams import get_all_exam_info, get_exam_data_as_json, get_exam_info_by_id, upload_exam, delete_exam_by_id, export_exam_data_to_excel
 from models.exams_models import ExamInfo, GetExamDataResponse, UploadExamResponse, SubsheetType
+from services.trends import get_trends_data_as_json
 
 router = APIRouter(prefix="/exams", tags=["Exams"])
 
@@ -33,8 +38,8 @@ def get_exam_by_id_api(exam_id: int,
         return exam
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
-
-
+    
+# No Model required because form data
 @router.post("/upload", response_model=UploadExamResponse)
 def upload_exam_api(
     file: UploadFile = File(...),
@@ -48,8 +53,8 @@ def upload_exam_api(
         
         if not file.filename or not file.filename.lower().endswith(('.xlsx', '.xls')):
             raise HTTPException(status_code=400, detail="只支持Excel文件格式(.xlsx, .xls)")
-        
-        result:UploadExamResponse = upload_exam(cohort_id, file, exam_name, exam_date, user.username)
+
+        result: UploadExamResponse = upload_exam(cohort_id, file, exam_name, exam_date, user.username)
         return result
     
     except ValueError as e:
@@ -129,4 +134,32 @@ def download_exam_report_api(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    
+class GetTrendDataRequest(BaseModel):
+    student_names: List[str]
+    exam_ids: List[int]
+    score_type: ScoreType
+    statistic_type: StatisticType
+
+@router.post("/get_trends_data")
+def get_trends_data_api(request: GetTrendDataRequest, 
+                        session_id: str = Depends(require_session), 
+                        cohort_id: str = Depends(require_cohort)):
+    try:
+        response = get_trends_data_as_json(cohort_id, 
+                                  request.student_names, 
+                                  request.exam_ids, 
+                                  request.score_type, 
+                                  request.statistic_type)
+        print(response)
+        return response
+
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))

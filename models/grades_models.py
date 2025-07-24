@@ -1,4 +1,5 @@
 from altair import Description
+from click import Option
 from pydantic import BaseModel, Field
 from typing import Optional, List
 from datetime import datetime
@@ -149,6 +150,9 @@ class StudentRecord(BaseModel):
     name: str
     subject_combination: Combo = Combo.NONE  
     created_at: datetime
+    full_student_number: Optional[str] = None
+    name_pinyin: Optional[str] = None
+    grade_level: int
 
 class Person(BaseModel):
     """

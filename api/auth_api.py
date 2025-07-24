@@ -87,9 +87,6 @@ async def login_api(request: LoginRequest, response: Response) -> LoginResponse:
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        import traceback
-        traceback.print_exc()
-        print(f"Login error: {e}")
         raise HTTPException(status_code=500, detail=f"登录时发生错误")
 
 

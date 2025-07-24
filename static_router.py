@@ -10,8 +10,9 @@ from flask import session
 
 from services.admin import get_all_users_safe_json
 from services.auth import get_current_cohort_id, get_user_by_session_id, verify_session
-from services.students import get_all_cohorts, get_all_cohorts_as_json, get_classes, get_cohort_by_id
-from services.exams import get_all_exam_info, get_exam_info_by_id, get_formatted_exam_info_table
+from services.students import get_all_cohorts, get_all_cohorts_as_json, get_all_students_formatted, get_classes, get_cohort_by_id
+from services.exams import get_all_exam_info, get_all_exam_info_as_json, get_exam_info_by_id, get_formatted_exam_info_table
+from services.trends import get_formatted_exam_trends_table
 
 # Configure templates
 templates = Jinja2Templates(directory="templates")
@@ -171,21 +172,6 @@ async def export_page(request: Request):
         "current_cohort": current_cohort
     })
 
-@router.get("/trends", response_class=HTMLResponse)
-async def trends_page(request: Request):
-    """Trends analysis page"""
-    auth_result = validate_auth_and_cohort(request)
-    if isinstance(auth_result, RedirectResponse):
-        return auth_result
-    
-    session_id, current_user, current_cohort = auth_result
-    
-    return templates.TemplateResponse("trends.html", {
-        "request": request,
-        "current_user": current_user,
-        "current_cohort": current_cohort
-    })
-
 @router.get("/admin", response_class=HTMLResponse)
 async def admin_page(request: Request):
     """Admin dashboard"""
@@ -261,3 +247,24 @@ async def export_exam_page(request: Request):
             "request": request,
             "error_message": str(e)
         })
+
+@router.get("/trends", response_class=HTMLResponse)
+async def trends_page(request: Request):
+    """Trends analysis page"""
+    auth_result = validate_auth_and_cohort(request)
+    if isinstance(auth_result, RedirectResponse):
+        return auth_result
+    
+    session_id, current_user, current_cohort = auth_result
+    
+    if not current_cohort:
+        return RedirectResponse(url="/cohorts", status_code=302)
+    
+    return templates.TemplateResponse("trends.html", {
+        "request": request,
+        "current_user": current_user,
+        "current_cohort": current_cohort,
+        "exam_infos": get_formatted_exam_trends_table(current_cohort.id),
+        "classes": get_classes(current_cohort.id),
+        "students": get_all_students_formatted(current_cohort.id)
+    })

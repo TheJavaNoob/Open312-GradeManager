@@ -4,6 +4,7 @@ from typing import List, Optional
 import os
 import shutil
 from datetime import datetime
+from appscript import k
 from fastapi import UploadFile
 from pandas import read_excel
 
@@ -16,6 +17,8 @@ from database.database_reading import (
 )
 from database.database_writing import erase_exam_by_id
 from models.exams_models import ExamInfo, GetExamDataResponse, SubsheetType, UploadExamResponse
+from models.grades_models import ScoreType
+from models.subject_dataclass_helpers import get_subjects_from_total, infer_totals_included
 from reports.data_analysis import analyze_data
 from reports.data_formatting import (
     format_grade_level,
@@ -34,8 +37,8 @@ def get_all_exam_info(cohort_id:str) -> List[ExamInfo]:
     
 def get_all_exam_info_as_json(cohort_id: str) -> str:
     exams = get_all_exam_info(cohort_id)
-    return json.dumps([exam.model_dump_json() for exam in exams], ensure_ascii=False)
-    
+    return f"[{','.join(exam.model_dump_json() for exam in exams)}]"
+
 def get_formatted_exam_info_table(cohort_id: str) -> list[dict]:
     ret = []
     with open_db(cohort_id):
@@ -45,7 +48,7 @@ def get_formatted_exam_info_table(cohort_id: str) -> list[dict]:
             formatted_exam = {
                 "id": exam.id,
                 "name": exam.name,
-                "date": exam.exam_date.strftime("%Y-%m-%d") if exam.exam_date else "未设置",
+                "date": exam.exam_date.strftime("%Y-%m-%d"),
                 "grade_level": format_grade_level(exam.grade_level),
                 "subjects": format_included_subjects(score_types),
                 "has_subject_selection": "是" if exam.has_subject_selection else "否",
@@ -96,7 +99,7 @@ def upload_exam(cohort_id: str, file: UploadFile, exam_name: str, exam_date: str
         exam_id, subjects_included, updated_record_count = preprocess_and_save_data(df_raw, exam_name, exam_date, creator)
 
         response_str = f"考试数据上传成功：\n"
-        response_str += f"发现科目：{"，".join(format_subject_name(subjects_included))}\n"
+        response_str += f"发现科目：{"，".join([format_subject_name(subject) for subject in subjects_included])}\n"
         response_str += f"更新了{updated_record_count}条学生记录。\n"
         
         return UploadExamResponse(

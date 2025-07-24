@@ -16,20 +16,22 @@ from reports.data_formatting import format_combo_string, format_subject_name, ge
 
 def preprocess_and_save_data(df_raw, exam_name, exam_date, creator):
     df, grade_level, has_subject_selection, subjects_included, classes_included, cols_to_read = parse_headers(df_raw)
-
-    updated_record_count = find_or_create_student_record(df, has_subject_selection)
     
-    grade_records, statistics_records = generate_score_statistic_records(df, has_subject_selection, grade_level, subjects_included, cols_to_read)
-
     exam_info = ExamInfo(
         id=0,# Placeholder ID, will be set by database_writing.py
         name=exam_name,
-        exam_date= pd.to_datetime(exam_date) if exam_date else None,
+        exam_date= pd.to_datetime(exam_date),
         grade_level= grade_level,
         has_subject_selection= has_subject_selection,
         creator= creator,
+        subjects_included= subjects_included,
         created_at= datetime.now()
     )
+
+    updated_record_count = find_or_create_student_record(df, exam_info)
+    
+    grade_records, statistics_records = generate_score_statistic_records(df, cols_to_read, exam_info)
+
     
     # Below are database writing operations, db is assumed to be open
     # They are executed as late as possible to catch all data errors before writing
@@ -81,7 +83,6 @@ def parse_headers(df_raw):
 def parse_name(df_raw, df, headers):
     if "姓名" in headers and not df_raw["姓名"].empty:
         df[("name","")] = df_raw["姓名"]
-        print(df[("name","")])
         
         if df[("name","")].isnull().any():
             line_num = df[("name","")].isnull().idxmax() + 1
@@ -287,8 +288,8 @@ def parse_combo_string(combo_str: str) -> Combo:
         return Combo(combo_value)
     except ValueError:
         raise ValueError(f"无效的选科组合: {combo_str}")
-    
-def find_or_create_student_record(df: pd.DataFrame, exam_info) -> int:
+
+def find_or_create_student_record(df: pd.DataFrame, exam_info: ExamInfo) -> int:
     """
     Side Effects:
         Updates the DataFrame with student numbers from existing records or creates new records.
@@ -315,6 +316,7 @@ def find_or_create_student_record(df: pd.DataFrame, exam_info) -> int:
                 student_number=row[("student_number", "")],
                 name=name,
                 subject_combination=row[("subject_combination", "")] if ("subject_combination", "") in row else Combo.NONE,
+                grade_level=exam_info.grade_level,
                 created_at=exam_info.exam_date
             )
             if not compare_student_record(record, new_record, has_subject_selection):
@@ -350,6 +352,7 @@ def find_or_create_student_record(df: pd.DataFrame, exam_info) -> int:
                 student_number=row[("student_number", "")],
                 name=name,
                 subject_combination= row[("subject_combination", "")] if ("subject_combination", "") in row else Combo.NONE,
+                grade_level=exam_info.grade_level,
                 created_at=exam_info.exam_date
             )
             student_record_id = write_student_record(new_record)
@@ -369,7 +372,8 @@ def compare_student_record(old: StudentRecord, new: StudentRecord, has_subject_s
         old.person_id == new.person_id and
         old.class_id == new.class_id and
         old.student_number == new.student_number and
-        old.name == new.name
+        old.name == new.name and
+        old.grade_level <= new.grade_level
     )
     if not has_subject_selection or new.subject_combination == Combo.NONE:
         # Exception: We don't consider a change in subject combination if the new one is NONE
@@ -378,7 +382,14 @@ def compare_student_record(old: StudentRecord, new: StudentRecord, has_subject_s
     else:
         return base and old.subject_combination == new.subject_combination
 
-def generate_score_statistic_records(df: pd.DataFrame, has_subject_selection, grade_level, subjects_included: set[ScoreType], cols_to_read) -> tuple[list[GradeRecord], list[StatisticRecord]]:
+def generate_score_statistic_records(df: pd.DataFrame, cols_to_read, exam_info:ExamInfo) -> tuple[list[GradeRecord], list[StatisticRecord]]:
+    has_subject_selection = exam_info.has_subject_selection
+    grade_level = exam_info.grade_level
+    subjects_included = exam_info.subjects_included
+    
+    if not subjects_included:
+        raise ValueError("没有找到任何科目，请检查数据")
+    
     grade_records:list[GradeRecord] = []
     statistics_records:list[StatisticRecord] = []
     for rowid, row in df.iterrows():

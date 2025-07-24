@@ -45,7 +45,7 @@
         <button class="create-btn" onclick="javascript:didClickAddCohort()">添加届次</button>
     </div>
     <table id="cohorts-table"></table>
-    {% if not cohorts %}
+    {% if not cohorts or cohorts == "[]" %}
     <p id="no-cohorts-message" class="error-text">暂无可用届次，请添加。</p>
     {% endif %}
 </div>
@@ -71,7 +71,7 @@
                     </select>
                 </div>
                 <div class="form-row">
-                    <button type="button" onclick="document.querySelector('.modal-backdrop').style.display='none'">取消</button>
+                    <button type="button" onclick="document.querySelector('#add-user-modal').style.display='none'">取消</button>
                     <button type="submit">添加用户</button>
                 </div>
             </form>
@@ -92,7 +92,7 @@
                     </select>
                 </div>
                 <div class="form-row">
-                    <button type="button" onclick="document.querySelector('.modal-backdrop').style.display='none'">取消</button>
+                    <button type="button" onclick="document.querySelector('#add-cohort-modal').style.display='none'">取消</button>
                     <button type="submit">添加届次</button>
                 </div>
             </form>
@@ -173,15 +173,16 @@
 
     // Cohort management functions
 
-    function deleteCohort(cohortId) {
+    async function deleteCohort(cohortId) {
         if (confirm("确定要删除该届次吗？")) {
-            fetch(`/api/admin/cohorts/${cohortId}`, {
-                method: 'DELETE',
-                headers: {
-                    'Content-Type': 'application/json'
-                }
-            })
-            .then(response => {
+            try {
+                const response = await fetch(`/api/admin/cohorts/${cohortId}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+
                 if (response.ok) {
                     alert("届次删除成功");
                     window.location.reload();
@@ -189,11 +190,11 @@
                     const result = await response.json();
                     alert("删除届次失败，" + (result.detail || '未知错误'));
                 }
-            })
-            .catch(error => {
+
+            } catch (error) {
                 console.error('Error:', error);
                 alert("删除届次时发生错误，请稍后再试");
-            });
+            }
         }
     }
     async function addCohort(year, cohortId, cohortName) {
@@ -246,16 +247,18 @@
             var cohortId = cell.getData().id;
             return `<button class="table-btn" onclick="deleteCohort('${cohortId}')">删除</button>`;
         };
+        var dateTimeFormatter = function (cell) {
+            // Use yyyy-mm-dd
+            var date = new Date(cell.getValue());
+            return date.toISOString().split('T')[0];
+        };
         users_table = new Tabulator("#users-table", {
             layout: "fitColumns",
             data: usersData,
             columns: [
                 { title: "用户名", field: "username", width: 150 },
                 { title: "权限", field: "role", width: 150 },
-                { title: "创建日期", field: "created_at", width: 200 , formatter: "datetime", formatterParams: {
-                    outputFormat: "YYYY-MM-DD",
-                    invalidPlaceholder: "(无效日期)"
-                }},
+                { title: "创建日期", field: "created_at", width: 200 , formatter: dateTimeFormatter },
                 { title: "操作", formatter: deleteUserButton, width: 100, align: "center" }
             ]
         });

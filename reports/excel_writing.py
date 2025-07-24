@@ -44,7 +44,7 @@ def assemble_exam_workbook(df_dict, cohort_name, exam_info):
 
     return wb
 
-def assemble_trends_workbook(list_trend_data, grade_level):
+def assemble_trends_workbook(list_trend_data):
     """
     Assemble the trends workbook from a list of DataFrames.
     Each DataFrame corresponds to a student's trend data.
@@ -61,17 +61,17 @@ def assemble_trends_workbook(list_trend_data, grade_level):
 
         ws = wb.create_sheet(title=student_record.name)
         format_excel_headers(df_trend, compress=True)
-        generate_trend_sheet(ws, df_trend, student_record, grade_level)
+        generate_trend_sheet(ws, df_trend, student_record)
     
     return wb
 
-def generate_trend_sheet(ws, df_trend, student_record: StudentRecord, grade_level):
+def generate_trend_sheet(ws, df_trend, student_record: StudentRecord):
     # Write student metadata
     ws['A1'] = "姓名"
     ws['B1'] = student_record.name
 
     ws['A2'] = "学号"
-    ws['B2'] = format_full_student_number(student_record.class_id, student_record.student_number, grade_level=grade_level, format_str="gccss")
+    ws['B2'] = format_full_student_number(student_record.class_id, student_record.student_number, grade_level=student_record.grade_level, format_str="gccss")
 
     ws['A3'] = "选科组合"
     ws['B3'] = format_combo_string(student_record.subject_combination)
@@ -159,7 +159,7 @@ def generate_main_sheet(df, ws, exam_info: ExamInfo, cohort_name):
     # Additional information row (row 1)
     ws['A1'] = f"考试日期"
     ws['A1'].font = openpyxl.styles.Font(color="FF0000", bold=True)
-    ws['B1'] = exam_info.exam_date.strftime("%Y-%m-%d") if exam_info.exam_date else "未设置"
+    ws['B1'] = exam_info.exam_date.strftime("%Y-%m-%d")
     ws['B1'].alignment = openpyxl.styles.Alignment(horizontal="center")
     ws['B1'].font = font_emphasis
     

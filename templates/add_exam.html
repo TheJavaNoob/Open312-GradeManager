@@ -131,12 +131,8 @@ async function uploadExamFile(formData) {
     });
     const data = await response.json();
     if (response.ok) {
-        if (data.success) {
-            alert("考试添加成功！");
-            window.location.href = "/exams";
-        } else {
-            alert("添加考试失败：" + data.detail);
-        }
+        alert("考试添加成功！");
+        window.location.href = "/exams";
     } else {
         const errorData = await response.json();
         if (response.status === 400) {

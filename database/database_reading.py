@@ -195,7 +195,7 @@ def read_exam_info_by_id(exam_id: int) -> ExamInfo:
             return ExamInfo(
                 id=row[0],
                 name=row[1],
-                exam_date=datetime.fromisoformat(row[2]) if row[2] else None,
+                exam_date=datetime.fromisoformat(row[2]),
                 grade_level=row[3],
                 has_subject_selection=row[4],
                 creator=row[5],
@@ -231,7 +231,7 @@ def read_student_records_by_names_as_dict(names: List[str]) -> dict[str, Optiona
         # Get latest_record_id from persons table by name, then lookup student_records and join
         # Missing records should be marked as None
         cursor.execute(
-            "SELECT sr.id, sr.person_id, sr.class_id, sr.student_number, sr.name, sr.subject_combination, sr.created_at "
+            "SELECT sr.id, sr.person_id, sr.class_id, sr.student_number, sr.name, sr.subject_combination, sr.grade_level, sr.created_at "
             "FROM persons p "
             "LEFT JOIN student_records sr ON p.latest_record_id = sr.id "
             "WHERE p.name IN ({})".format(','.join('?' for _ in names)),
@@ -240,6 +240,41 @@ def read_student_records_by_names_as_dict(names: List[str]) -> dict[str, Optiona
         rows = cursor.fetchall()
         student_records_dict:dict[str, Optional[StudentRecord]] = {name: None for name in names}  # Initialize with None
         
+        for row in rows:
+
+            if row is None or row[4] is None:
+                continue
+
+            student_record = StudentRecord(
+                id=row[0],
+                person_id=row[1],
+                class_id=row[2],
+                student_number=row[3],
+                name=row[4],
+                subject_combination=row[5],
+                grade_level=row[6],
+                created_at=datetime.fromisoformat(row[7])
+            )
+            student_records_dict[row[4]] = student_record
+            
+        return student_records_dict
+        
+    finally:
+        cursor.close()
+        
+def read_all_students() -> List[StudentRecord]:
+    conn = _get_cohort_db_connection()
+    cursor = conn.cursor()
+    
+    try:
+        cursor.execute(
+            "SELECT sr.id, sr.person_id, sr.class_id, sr.student_number, sr.name, sr.subject_combination, sr.grade_level, sr.created_at "
+            "FROM persons p "
+            "LEFT JOIN student_records sr ON p.latest_record_id = sr.id"
+        )
+        rows = cursor.fetchall()
+        
+        students = []
         for row in rows:
             if row is None:
                 continue
@@ -251,11 +286,12 @@ def read_student_records_by_names_as_dict(names: List[str]) -> dict[str, Optiona
                 student_number=row[3],
                 name=row[4],
                 subject_combination=row[5],
-                created_at=datetime.fromisoformat(row[6])
+                grade_level=row[6],
+                created_at=datetime.fromisoformat(row[7])
             )
-            student_records_dict[row[4]] = student_record
+            students.append(student_record)
             
-        return student_records_dict
+        return students
         
     finally:
         cursor.close()
@@ -330,7 +366,7 @@ def read_exam_data_by_id(exam_id: int):
 
         # Read student records by IDs
         cursor.execute(
-            "SELECT id, person_id, class_id, student_number, name, subject_combination, created_at FROM student_records WHERE id IN ({})".format(
+            "SELECT id, person_id, class_id, student_number, name, subject_combination, grade_level, created_at FROM student_records WHERE id IN ({})".format(
                 ','.join('?' for _ in student_record_ids)
             ),
             tuple(student_record_ids)
@@ -347,7 +383,8 @@ def read_exam_data_by_id(exam_id: int):
                 student_number=row[3],
                 name=row[4],
                 subject_combination=Combo(row[5]),
-                created_at=datetime.fromisoformat(row[6])
+                grade_level=row[6],
+                created_at=datetime.fromisoformat(row[7])
             )
             student_records_list.append(student_record)
             
@@ -423,7 +460,7 @@ def read_exam_data_by_student(person_id, exam_ids:list[int]):
     try:
         # Read student records by person ID
         cursor.execute(
-            "SELECT id, person_id, class_id, student_number, name, subject_combination, created_at FROM student_records WHERE person_id = ?",
+            "SELECT id, person_id, class_id, student_number, name, subject_combination, grade_level, created_at FROM student_records WHERE person_id = ?",
             (person_id,)
         )
         result = cursor.fetchone()
@@ -438,7 +475,8 @@ def read_exam_data_by_student(person_id, exam_ids:list[int]):
             student_number=result[3],
             name=result[4],
             subject_combination=Combo(result[5]),
-            created_at=datetime.fromisoformat(result[6])
+            grade_level=result[6],
+            created_at=datetime.fromisoformat(result[7])
         )
         
         # Read exam info for the given exam IDs
@@ -458,7 +496,7 @@ def read_exam_data_by_student(person_id, exam_ids:list[int]):
             exam_info_list.append(ExamInfo(
                 id=row[0],
                 name=row[1],
-                exam_date=datetime.fromisoformat(row[2]) if row[2] else None,
+                exam_date=datetime.fromisoformat(row[2]),
                 grade_level=row[3],
                 has_subject_selection=row[4],
                 creator=row[5],
@@ -520,3 +558,4 @@ def read_exam_data_by_student(person_id, exam_ids:list[int]):
     
     finally:
         cursor.close()
+        

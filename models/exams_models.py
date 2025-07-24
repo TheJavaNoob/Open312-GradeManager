@@ -11,7 +11,7 @@ class ExamInfo(BaseModel):
     Fields:
         id: int
         name: str
-        exam_date: Optional[datetime] = None  
+        exam_date: datetime
         grade_level: int = Field(ge=1, le=6)  
         has_subject_selection: bool = False
         creator: str
@@ -22,7 +22,7 @@ class ExamInfo(BaseModel):
     """
     id: int
     name: str
-    exam_date: Optional[datetime] = None  # 考试日期
+    exam_date: datetime
     grade_level: int = Field(ge=1, le=6)  # 初一-高三为1-6
     has_subject_selection: bool = False
     creator: str

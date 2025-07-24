@@ -1,0 +1,473 @@
+{% extends "base.html" %}
+
+{% block title %}成绩趋势{% endblock %}
+
+{% block head %}
+<link href="https://unpkg.com/tabulator-tables@6.3.1/dist/css/tabulator.min.css" rel="stylesheet">
+<script type="text/javascript" src="https://unpkg.com/tabulator-tables@6.3.1/dist/js/tabulator.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/tom-select@2.4.3/dist/css/tom-select.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.4.3/dist/js/tom-select.complete.min.js"></script>
+
+<style>
+    footer{
+        margin: 0;
+    }
+    .main-content {
+        display: flex;
+        flex-direction: row;
+        max-width: 1300px;
+        min-height: 80vh;
+    }
+    .left-column {
+        width: 400px;
+        border-right: 1px solid #ccc;
+        min-height: 100%;
+        padding: 10px;
+    }
+    .left-column h3 {
+        text-align: right;
+        padding-right: 10px;
+        margin: 0;
+    }
+    #student-filter {
+        flex-grow: 1;
+    }
+    .form-row {
+        gap: 0;
+        justify-content: left;
+    }
+    .form-row select {
+        width: fit-content;
+        height: fit-content;
+    }
+    .form-row label {
+        min-width: fit-content;
+        margin-left: 10px;
+    }
+
+    .radio-button-group {
+        display: flex;
+        flex-direction: row;
+    }
+    .radio-button-group input {
+        display: none;
+    }
+    .radio-button-group label {
+        border: 1px solid #007bff;
+        cursor: pointer;
+        margin: 0;
+        padding: 5px 10px;
+        transition: background-color 0.2s, color 0.2s;
+    }
+    .radio-button-group label:not(.button-last) {
+        border-right: none;
+    }
+    .radio-button-group input:checked + label {
+        background-color: #007bff;
+        color: white;
+    }
+    .radio-button-group label:first-of-type,
+    .button-first {
+        border-top-left-radius: 5px;
+        border-bottom-left-radius: 5px;
+        border-left: 1px solid #007bff;
+    }
+    .radio-button-group label:last-of-type,
+    .button-last {
+        border-top-right-radius: 5px;
+        border-bottom-right-radius: 5px;
+        border-right: 1px solid #007bff;
+    }
+    .radio-button-group label:hover {
+        background-color: #007bff;
+        color: white;
+    }
+    
+    #exams-table {
+        width: 100%;
+        margin-top: 10px;
+        max-height: 600px;
+    }
+
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="main-content">
+    <div class="left-column">
+        <div class="column-seg">
+            <h3>选择学生</h3>
+            <select multiple id="student-filter">
+                <option value="">搜索学生姓名或学号...</option>
+                {# % for student in students %}
+                    <option value="{{ student.id }}" data-pinyin="{{ student.name_pinyin }}">{{ student.name }} ({{ student.full_student_number }})</option>
+                {% endfor % #}
+            </select>
+            <div class="form-row">
+                <label for="class-select">按班过滤：</label>
+                <select id="class-select">
+                    <option hidden disabled selected value> -- 选择班级 -- </option>
+                </select>
+            </div>
+            {# <table id="student-table"></table> #}
+        </div>
+        <div class="column-seg">
+            <h3>选择考试</h3>
+            <input type="text" id="exam-select" placeholder="搜索考试名称...">
+            <table id="exams-table"></table>
+        </div>
+    </div>
+    <div class="right-column" style="flex-grow: 1; padding: 10px;">
+        <div class="column-seg">
+            <div class="form-row">
+                <label for="exam-select">选择科目：</label>
+                <div class="radio-button-group" id="subject-select">
+                    <input type="radio" name="subject" value="1" id="subject-1">
+                    <label for="subject-1"> 语文</label>
+                    <input type="radio" name="subject" value="2" id="subject-2">
+                    <label for="subject-2"> 数学</label>
+                    <input type="radio" name="subject" value="3" id="subject-3">
+                    <label for="subject-3"> 英语</label>
+                    <input type="radio" name="subject" value="4" id="subject-4">
+                    <label for="subject-4"> 物理</label>
+                    <input type="radio" name="subject" value="5" id="subject-5">
+                    <label for="subject-5"> 历史</label>
+                    <input type="radio" name="subject" value="6" id="subject-6">
+                    <label for="subject-6"> 化学</label>
+                    <input type="radio" name="subject" value="7" id="subject-7">
+                    <label for="subject-7"> 生物</label>
+                    <input type="radio" name="subject" value="8" id="subject-8">
+                    <label for="subject-8"> 政治</label>
+                    <input type="radio" name="subject" value="9" id="subject-9">
+                    <label for="subject-9"> 地理</label>
+                    <input type="radio" name="subject" value="10" id="subject-10">
+                    <label for="subject-10" hidden> 三科总分</label>
+                    <input type="radio" name="subject" value="11" id="subject-11">
+                    <label for="subject-11" hidden> 四科总分</label>
+                    <input type="radio" name="subject" value="12" id="subject-12">
+                    <label for="subject-12" hidden> 六科总分</label>
+                    <input type="radio" name="subject" value="15" id="subject-15">
+                    <label for="subject-15" hidden> 九科总分</label>
+                    <input type="radio" name="subject" value="16" id="subject-16">
+                    <label for="subject-16" hidden> 七科总分</label>
+                    <input type="radio" name="subject" value="17" id="subject-17" checked>
+                    <label for="subject-17"> 总分</label>
+                </div>
+            </div>
+            <div class="form-row">
+                <label for="exam-select">选择数据类型：</label>
+                <div class="radio-button-group" id="statistic-select">
+                    <input type="radio" name="statistic" value="0" id="statistic-0" checked>
+                    <label for="statistic-0"> 分数</label>
+                    <input type="radio" name="statistic" value="2" id="statistic-2">
+                    <label for="statistic-2"> 班排</label>
+                    <input type="radio" name="statistic" value="3" id="statistic-3">
+                    <label for="statistic-3"> 级排</label>
+                </div>
+
+                <label>选择图表类型：</label>
+                <div class="radio-button-group" id="chart-select">
+                    <input type="radio" name="chart" value="1" id="chart-1" checked>
+                    <label for="chart-1"> 折线图</label>
+                    <input type="radio" name="chart" value="2" id="chart-2">
+                    <label for="chart-2"> 雷达图</label>
+                </div>
+
+                <button id="update-chart-btn" onclick="updateChart()" style="margin-left: 10px">刷新图表</button>
+            </div>
+        </div>
+        <div class="column-seg">
+            <label class="error-text" id="error-text" style="width: 100%; text-align:center;"></label>
+            <canvas id="trend-chart" width="800" height="400"></canvas>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const examData = {{ exam_infos|safe }};
+const students = {{ students|safe }};
+let trendChart = null;
+
+document.addEventListener("DOMContentLoaded", function () {
+    // TomSelect
+    const studentFilter = new TomSelect('#student-filter', {
+        maxItems: 5,
+        searchField: ['text', 'name_pinyin'],
+        options: students
+    });
+
+    var checkBoxFormatter = function(cell) {
+        return `<input type="checkbox" ${cell.getValue() ? 'checked' : ''} id="checkbox-${cell.getData().id}" class="exam-chk" />`;
+    };
+
+    // Tabulator for exams table
+    const examsTable = new Tabulator("#exams-table", {
+        width: "400px",
+        layout: "fitColumns",
+        columns: [
+            { title: "考试名称", field: "name", width: 200 },
+            { title: "考试日期", field: "date", width: 100 },
+            { title: "选择", field: "choice", width: 80 , formatter: checkBoxFormatter, cellClick: function(e, cell) {
+                const checkbox = document.getElementById(`checkbox-${cell.getData().id}`);
+
+
+                if (!checkbox) return;
+                if (checkbox.checked) {
+                    checkbox.checked = false;
+                } else {
+                    checkbox.checked = true;
+                }
+
+                const examIds = getSelectedExams();
+                filterSubjectSelect(examIds);
+
+                updateChart();
+            }},
+        ],
+        data: examData
+    });
+
+    document.querySelectorAll('input[name="subject"], input[name="statistic"], input[name="chart"]').forEach(input => {
+        input.addEventListener('change', updateChart);
+    });
+
+    studentFilter.on('change', updateChart);
+});
+
+// Get selected values from UI
+function getSelectedStudents() {
+    const studentFilter = document.querySelector('#student-filter').tomselect;
+    const selectedIds = studentFilter.getValue().map(id => parseInt(id));
+    const studentNames = [];
+    
+    selectedIds.forEach(id => {
+        const option = studentFilter.getOption(id);
+        if (option) {
+            // Extract name from "Name (student_id)" format
+            const text = option.textContent;
+            const name = text.split('(')[0];
+            studentNames.push(name);
+        }
+    });
+    
+    return studentNames;
+}
+
+function getSelectedExams() {
+    const selectedExams = [];
+    examData.forEach(exam => {
+        const checkbox = document.getElementById(`checkbox-${exam.id}`);
+        if (checkbox && checkbox.checked) {
+            selectedExams.push(exam.id);
+        }
+    });
+    return selectedExams;
+}
+
+function getSelectedSubject() {
+    const selected = document.querySelector('input[name="subject"]:checked');
+    return selected ? parseInt(selected.value) : 1;
+}
+
+function getSelectedStatistic() {
+    const selected = document.querySelector('input[name="statistic"]:checked');
+    return selected ? parseInt(selected.value) : 1;
+}
+
+function getSelectedChartType() {
+    const selected = document.querySelector('input[name="chart"]:checked');
+    return selected ? parseInt(selected.value) : 1;
+}
+
+// API call to fetch trend data
+async function fetchTrendData() {
+    const studentNames = getSelectedStudents();
+    const examIds = getSelectedExams();
+    
+    if (studentNames.length === 0 && examIds.length === 0) {
+        document.getElementById('error-text').innerText = "请选择学生与考试";
+        return [];
+    }
+
+    if (studentNames.length === 0){
+        document.getElementById('error-text').innerText = "请至少选择一个学生";
+        return [];
+    }
+
+    if (examIds.length === 0) {
+        document.getElementById('error-text').innerText = "请至少选择一场考试";
+        return [];
+    }
+
+    document.getElementById('error-text').innerText = "";
+
+    try {
+        const response = await fetch('/api/exams/get_trends_data', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                student_names: studentNames,
+                exam_ids: examIds,
+                score_type: getSelectedSubject(),
+                statistic_type: getSelectedStatistic(),
+                chart_type: getSelectedChartType()
+            })
+        });
+
+        if (!response.ok) {
+            const error = await response.json();
+            alert("获取趋势数据失败: " + error.detail);
+            return [];
+        }
+
+        return await response.json();
+    } catch (error) {
+        alert("获取趋势数据失败: " + error);
+        return [];
+    }
+}
+
+// Generate random colors for chart lines
+function generateColor(index) {
+    const colors = [
+        '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', 
+        '#9966FF', '#FF9F40', '#FF6384', '#C9CBCF'
+    ];
+    return colors[index % colors.length];
+}
+
+function filterSubjectSelect(exam_ids) {
+    if (exam_ids.length === 0) {
+        // Show all subjects if no exams selected
+        document.querySelectorAll('#subject-select input').forEach(input => {
+            input.hidden = false;
+            input.nextElementSibling.hidden = false;
+        });
+        return;
+    }
+    
+    // Get subjects and totals for selected exams
+    const selectedExams = examData.filter(exam => exam_ids.includes(exam.id));
+    if (selectedExams.length === 0) return;
+    
+    // Start with first exam's subjects and totals
+    let availableSubjects = new Set(selectedExams[0].subjects || []);
+    let availableTotals = new Set(selectedExams[0].totals || []);
+    
+    // Take intersection with other selected exams
+    for (let i = 1; i < selectedExams.length; i++) {
+        const examSubjects = new Set(selectedExams[i].subjects || []);
+        const examTotals = new Set(selectedExams[i].totals || []);
+        
+        availableSubjects = new Set([...availableSubjects].filter(x => examSubjects.has(x)));
+        availableTotals = new Set([...availableTotals].filter(x => examTotals.has(x)));
+    }
+    
+    // Combine subjects and totals
+    const availableOptions = new Set([...availableSubjects, ...availableTotals]);
+    
+    // Filter radio buttons
+    let maxAvailableValue = 0;
+    document.querySelectorAll('#subject-select input').forEach(input => {
+        const value = parseInt(input.value);
+        if (availableOptions.has(value)) {
+            input.hidden = false;
+            input.nextElementSibling.hidden = false;
+            maxAvailableValue = Math.max(maxAvailableValue, value);
+        } else {
+            input.hidden = true;
+            input.nextElementSibling.hidden = true;
+        }
+    });
+
+    // Add class to first and last non-hidden radio buttons for styling
+    const visibleInputs = Array.from(document.querySelectorAll('#subject-select input:not([hidden]) + label'));
+    if (visibleInputs.length > 0) {
+        visibleInputs[0].classList.add('button-first');
+        visibleInputs[visibleInputs.length - 1].classList.add('button-last');
+        visibleInputs.slice(1, -1).forEach(label => {
+            label.classList.remove('button-first', 'button-last');
+        });
+    }
+
+    
+    // Check if current selection is still valid
+    const currentSelection = document.querySelector('input[name="subject"]:checked');
+    if (currentSelection && !availableOptions.has(parseInt(currentSelection.value))) {
+        // Reset to largest available value
+        currentSelection.checked = false;
+        if (maxAvailableValue > 0) {
+            const newSelection = document.querySelector(`#subject-${maxAvailableValue}`);
+            if (newSelection) {
+                newSelection.checked = true;
+            }
+        }
+    }
+}
+
+// Render chart
+async function updateChart() {
+    const chartType = getSelectedChartType();
+    const data = await fetchTrendData();
+    if (data.length === 0) {
+        if (trendChart) {
+            trendChart.destroy();
+            trendChart = null;
+        }
+        return;
+    }
+
+    const ctx = document.getElementById('trend-chart').getContext('2d');
+    
+    if (trendChart) {
+        trendChart.destroy();
+    }
+    if (chartType === 1) {
+        // Line chart
+        const datasets = data.map((studentData, index) => ({
+            label: studentData.student_name,
+            data: studentData.values,
+            borderColor: generateColor(index),
+            backgroundColor: generateColor(index) + '20',
+            tension: 0.1
+        }));
+        examIDs = getSelectedExams();
+        statisticType = ["分数", "", "班排", "级排"][getSelectedStatistic()];
+        /*{label: "林昊翔", data: [360, 358], borderColor: "#FF6384", backgroundColor: "#FF638420", tension: 0.1}*/
+        trendChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: examIDs.map(examId => {
+                    const exam = examData.find(e => e.id === examId);
+                    return exam ? exam.name : `考试 ${examId}`;
+                }),
+                datasets: datasets
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    title: {
+                        display: true,
+                        text: `${statisticType}趋势图`
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: getSelectedStatistic() === 1, // Only start from 0 for scores
+                        reverse: getSelectedStatistic() > 1 // Reverse for rankings
+                    }
+                }
+            }
+        });
+    } else if (chartType === 2) {
+        // Radar chart, to be implemented
+        
+    }
+}
+</script>
+{% endblock %}
