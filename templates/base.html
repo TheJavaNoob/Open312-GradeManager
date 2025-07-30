@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Open312成绩管理系统{% endblock %}</title>
-    <!-- <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/water.css@2/out/light.css"> -->
     <style>
         *{
             font-family: Arial, sans-serif;
@@ -232,17 +231,17 @@
     <header>
         <div class="header-content">
             <div class="banner">
-                <img src="/static/assets/images/banner.jpg" alt="横幅">
+                <img src="static/assets/images/banner.jpg" alt="横幅">
                 <h1>广州七中成绩管理系统</h1>
             </div>
             {% if hide_navbar %}
             {% else %}
             <nav class="navbar">
-                <a href="/exams">考试汇总</a>
-                <a href="/add_exam">添加考试</a>
-                <a href="/trends">成绩趋势</a>
+                <a href="exams">考试汇总</a>
+                <a href="add_exam">添加考试</a>
+                <a href="trends">成绩趋势</a>
                 {% if current_user and current_user.role == 'admin' %}
-                <a href="/admin">系统管理</a>
+                <a href="admin">系统管理</a>
                 {% endif %}
                 <div class="navbar-gap"></div>
                 {% if current_user %}
@@ -252,7 +251,7 @@
                     <span>当前届次：{{ current_cohort.name }}</span>
                     {% endif %}
                     <a href="javascript:logout()">退出登录</a>
-                    <a href="/cohorts">重选届次</a>
+                    <a href="cohorts">重选届次</a>
                 </div>
                 {% endif %}
             </nav>
@@ -272,14 +271,14 @@
     </footer>
     <script>
         async function logout() {
-            const response = await fetch('/api/auth/logout', {
+            const response = await fetch('api/auth/logout', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
                 }
             });
             if (response.ok) {
-                window.location.href = '/login';
+                window.location.href = 'login';
             } else {
                 alert('登出失败，请重试');
                 window.location.reload();

@@ -1,12 +1,9 @@
-from calendar import c
 import json
 from typing import List, Optional
 import os
 import shutil
 from datetime import datetime
-from appscript import k
 from fastapi import UploadFile
-from pandas import read_excel
 
 from database.database_reading import (
     read_all_exam_info,
@@ -99,7 +96,7 @@ def upload_exam(cohort_id: str, file: UploadFile, exam_name: str, exam_date: str
         exam_id, subjects_included, updated_record_count = preprocess_and_save_data(df_raw, exam_name, exam_date, creator)
 
         response_str = f"考试数据上传成功：\n"
-        response_str += f"发现科目：{"，".join([format_subject_name(subject) for subject in subjects_included])}\n"
+        response_str += f"发现科目：{', '.join([format_subject_name(subject) for subject in subjects_included])}\n"
         response_str += f"更新了{updated_record_count}条学生记录。\n"
         
         return UploadExamResponse(

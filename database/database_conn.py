@@ -1,7 +1,6 @@
 import os
 import sqlite3
-
-
+import time
 _main_conn = None
 
 def _get_users_db_connection():
@@ -24,9 +23,14 @@ class DatabaseConnection:
         
     def __enter__(self):
         global _main_conn
-        if _main_conn is not None:
-            raise RuntimeError("Database connection already open")
-        
+        # Wait for the previous connection to close with 5-second timeout, after which it will raise an error
+        timeout = 5 * 1000  # 5 seconds in milliseconds
+        while _main_conn is not None:
+            if timeout <= 0:
+                raise RuntimeError("数据库连接超时，请稍后再试")
+            timeout -= 100
+            time.sleep(0.1)
+
         db_path = os.path.join("data", "cohorts", f"{self.cohort_id}.sqlite")
         self.conn = sqlite3.connect(db_path)
         _main_conn = self.conn

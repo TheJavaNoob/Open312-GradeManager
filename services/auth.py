@@ -10,8 +10,6 @@ import hashlib
 import uuid
 from datetime import datetime, timedelta
 from typing import Optional, List, Dict, Any
-from dataclasses import dataclass
-from enum import Enum
 
 # Import dataclass models
 from database.database_writing import erase_expired_sessions, erase_session_by_id, write_or_overwrite_session

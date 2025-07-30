@@ -1,16 +1,12 @@
-from typing import Optional
 import numpy as np
 import pandas as pd
-from streamlit import form
 
 from models.exams_models import ExamInfo, SubsheetType
 from models.grades_models import Combo, ScoreType
 from models.subject_dataclass_helpers import (
-    combo_has_subject,
     get_electives_set, 
     get_elective_subjects_from_combo, 
     get_score_tag,
-    get_subjects_from_combo_and_grade_level,
     get_subjects_from_total,
     remove_misc_subjects,
     tocol,

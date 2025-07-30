@@ -1,11 +1,6 @@
-import datetime
 import json
 from pathlib import Path
-from typing import List
-from flask import g
 import pandas as pd
-from pydantic import BaseModel
-from xarray import corr
 
 from database.database_conn import open_db
 from database.database_reading import read_all_exam_info, read_exam_data_by_id, read_exam_info_by_id, read_score_types_by_exam_id, read_student_records_by_names_as_dict

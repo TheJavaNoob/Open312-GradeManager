@@ -6,8 +6,6 @@ Usage: python scripts/insert_mock_exam.py [cohort_id]
 import sqlite3
 import os
 import sys
-from datetime import datetime, date
-from typing import List, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -18,7 +16,8 @@ from models.subject_dataclass_helpers import get_subjects_from_total
 def insert_mock_exam_data(cohort_id: str = "2025g"):
     """Insert mock exam data into the specified cohort database."""
     
-    db_path = f"data/cohorts/{cohort_id}.sqlite"
+    DATA_DIR = os.getenv("OPEN312_DATA_DIR", "data/")
+    db_path = os.path.join(DATA_DIR, f"cohorts/{cohort_id}.sqlite")
     
     # Check if database exists
     if not os.path.exists(db_path):

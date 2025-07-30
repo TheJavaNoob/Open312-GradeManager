@@ -8,8 +8,7 @@ Instructions:
 """
 
 from typing import Optional, Dict, List
-from colorama import Style
-from pypinyin import lazy_pinyin, load_single_dict
+from pypinyin import lazy_pinyin, load_single_dict, Style
 
 from database.database_conn import open_db
 from database.database_reading import read_all_classes, read_all_students, read_cohort_name_by_id
@@ -88,7 +87,7 @@ def get_all_students_formatted(cohort_id: str):
         # student.name_pinyin = "".join(lazy_pinyin(student.name, style=Style.NORMAL))
         data_list.append({
             "value": student.id,
-            "text": f"{student.name}({format_full_student_number(student.class_id, student.student_number, student.grade_level, "gccss")})",
+            "text": f"{student.name}({format_full_student_number(student.class_id, student.student_number, student.grade_level, 'gccss')})",
             "name_pinyin": "".join(lazy_pinyin(student.name, style=Style.NORMAL)),
             "class_id": student.class_id
         })

@@ -165,7 +165,7 @@ async function downloadReport() {
     document.body.style.cursor = 'wait';
     document.getElementById('download-btn').textContent = '下载中...';
 
-    const url = `/api/exams/download_report/${examID}?`
+    const url = `api/exams/download_report/${examID}?`
 
     const response = await fetch(url, {
         method: 'POST',

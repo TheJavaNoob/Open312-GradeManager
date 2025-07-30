@@ -1,9 +1,8 @@
 from fastapi import APIRouter, HTTPException, Depends
-from pydantic import BaseModel
 from typing import List
 
 from services.students import get_all_cohorts
-from services.auth import get_current_cohort_id, get_user_by_session_id, select_cohort
+from services.auth import get_current_cohort_id, select_cohort
 from models.cohort_models import Cohort, SelectCohortRequest
 from api.auth_api import require_session
 

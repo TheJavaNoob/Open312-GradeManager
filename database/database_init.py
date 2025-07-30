@@ -14,7 +14,7 @@ import sqlite3
 import os
 import uuid
 from datetime import datetime
-from models.auth_models import UserData, SessionData, UserRole
+from models.auth_models import UserRole
 from services.auth import hash_password
 
 
@@ -87,13 +87,13 @@ def init_users_database():
         conn.close()
 
 """
-If the data/cohorts/<cohort_id>.sqlite does not exist, this function will create it.
+If the OPEN312_DATA_PATH/cohorts/<cohort_id>.sqlite does not exist, this function will create it.
 """
 def init_cohort_database(cohort_id:str, cohort_name: str):
     """Initialize the cohort database with required tables."""
     
-    # Ensure data directory exists
-    data_dir = "data/cohorts"
+    DATA_PATH = os.getenv("OPEN312_DATA_DIR", "data/")
+    data_dir = os.path.join(DATA_PATH, "cohorts")
     if not os.path.exists(data_dir):
         os.makedirs(data_dir)
     

@@ -8,8 +8,6 @@ Instructions:
 - create_user should ensure no duplicate usernames are created.
 - Use the UserData dataclass from models/auth_models.py.
 """
-
-from re import S
 import sqlite3
 import os
 import pandas as pd
@@ -17,7 +15,6 @@ from typing import List, Optional
 from datetime import datetime
 import numpy as np
 
-from zmq import has
 from models.auth_models import SessionData, UserData, UserRole
 from models.grades_models import Class, Combo, GradeRecord, ScoreType, StatisticRecord, StatisticType, StudentRecord
 from models.exams_models import ExamInfo
@@ -138,7 +135,7 @@ def read_cohort_name_by_id(cohort_id: str) -> Optional[str]:
     db_path = os.path.join("data", "cohorts", f"{cohort_id}.sqlite")
     
     if not os.path.exists(db_path):
-        raise FileNotFoundError(f"Cohort database for ID '{cohort_id}' does not exist")
+        raise FileNotFoundError(f"届次 '{cohort_id}' 不存在")
         return None
     
     conn = sqlite3.connect(db_path)

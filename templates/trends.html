@@ -305,7 +305,7 @@ async function fetchTrendData() {
     document.getElementById('error-text').innerText = "";
 
     try {
-        const response = await fetch('/api/exams/get_trends_data', {
+        const response = await fetch('api/exams/get_trends_data', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'

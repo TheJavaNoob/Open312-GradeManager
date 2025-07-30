@@ -1,6 +1,5 @@
-from fastapi import FastAPI, Request
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.templating import Jinja2Templates
-from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse
@@ -8,11 +7,10 @@ from fastapi.staticfiles import StaticFiles
 import logging
 import os
 from contextlib import asynccontextmanager
-from typing import Optional
 
 
 # Import services
-from services.auth import get_user_by_session_id, init_sessions
+from services.auth import init_sessions
 from database.database_init import init_users_database
 
 # Configure logging
@@ -28,8 +26,9 @@ async def lifespan(app: FastAPI):
     # Create necessary directories
     os.makedirs("uploads", exist_ok=True)
     os.makedirs("exports", exist_ok=True)
-    os.makedirs("data/cohorts", exist_ok=True)
-    
+    DATA_PATH = os.getenv("OPEN312_DATA_DIR", "data/")
+    os.makedirs(os.path.join(DATA_PATH, "cohorts"), exist_ok=True)
+
     # Initialize database if needed
     init_users_database()
     
@@ -86,18 +85,30 @@ templates = Jinja2Templates(directory="templates")
 # Exception handlers
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException):
-    return JSONResponse(
-        status_code=exc.status_code,
-        content={"detail": exc.detail, "status_code": exc.status_code}
-    )
+    if "text/html" in request.headers.get("accept", ""):
+        return templates.TemplateResponse("error.html", {
+            "request": request,
+            "error_message": exc.detail
+        })
+    else:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": exc.detail, "status_code": exc.status_code}
+        )
 
 @app.exception_handler(Exception)
 async def general_exception_handler(request: Request, exc: Exception):
     logger.error(f"Unexpected error: {exc}")
-    return JSONResponse(
-        status_code=500,
-        content={"detail": "Internal server error", "status_code": 500}
-    )
+    if "text/html" in request.headers.get("accept", ""):
+        return templates.TemplateResponse("error.html", {
+            "request": request,
+            "error_message": str(exc)
+        })
+    else:
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "服务器内部错误，请尝试刷新", "status_code": 500}
+        )
 
 # Health check endpoint
 @app.get("/health")

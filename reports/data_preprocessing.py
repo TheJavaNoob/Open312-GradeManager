@@ -1,18 +1,12 @@
-import re
-import stat
-import statistics
 from typing import cast
-from aem import con
-from flask import has_app_context
-from pydantic import BaseModel
 import pandas as pd
 
 from database.database_reading import read_student_records_by_names_as_dict
 from database.database_writing import write_classes_table, write_exam_info, write_many_grade_records, write_many_statistics_records, write_or_overwrite_person, write_student_record, write_subjects_in_exam
 from models.exams_models import ExamInfo
 from models.grades_models import *
-from models.subject_dataclass_helpers import get_elective_subjects_from_combo, get_subjects_from_combo_and_grade_level, get_total_score_type, tocol
-from reports.data_formatting import format_combo_string, format_subject_name, get_subject_abbr_lookup_dict, get_subject_name_lookup_dict
+from models.subject_dataclass_helpers import get_subjects_from_combo_and_grade_level, get_total_score_type, tocol
+from reports.data_formatting import get_subject_abbr_lookup_dict
 
 def preprocess_and_save_data(df_raw, exam_name, exam_date, creator):
     df, grade_level, has_subject_selection, subjects_included, classes_included, cols_to_read = parse_headers(df_raw)

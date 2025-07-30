@@ -1,12 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse
 from typing import List
-from matplotlib.pyplot import cla
 from pydantic import BaseModel
 import os
 from pathlib import Path
-
-from regex import F
 
 from api.auth_api import require_cohort, require_session
 from models.grades_models import ScoreType, StatisticType

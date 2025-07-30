@@ -113,7 +113,7 @@
     async function deleteUser(username) {
         if (confirm(`确定要删除用户 ${username} 吗？`)) {
             try {
-                const response = await fetch(`/api/admin/users/${username}`, {
+                const response = await fetch(`api/admin/users/${username}`, {
                     method: 'DELETE',
                     headers: {
                         'Content-Type': 'application/json'
@@ -138,7 +138,7 @@
                 password: password,
                 role: role
             };
-        const response = await fetch('/api/admin/add_user', {
+        const response = await fetch('api/admin/add_user', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
@@ -176,7 +176,7 @@
     async function deleteCohort(cohortId) {
         if (confirm("确定要删除该届次吗？")) {
             try {
-                const response = await fetch(`/api/admin/cohorts/${cohortId}`, {
+                const response = await fetch(`api/admin/cohorts/${cohortId}`, {
                     method: 'DELETE',
                     headers: {
                         'Content-Type': 'application/json'
@@ -202,7 +202,7 @@
             cohort_id: cohortId,
             cohort_name: cohortName
         };
-        const response = await fetch('/api/admin/add_cohort', {
+        const response = await fetch('api/admin/add_cohort', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'

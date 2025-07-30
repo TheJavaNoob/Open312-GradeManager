@@ -34,7 +34,7 @@
         cohortSelect.addEventListener("change", async function () {
             const selectedCohortId = this.value;
             // Send the selected cohort ID /api/cohort/select
-            await fetch("/api/cohorts/select", {
+            await fetch("api/cohorts/select", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -42,7 +42,7 @@
                 body: JSON.stringify({ cohort_id: selectedCohortId }),
             });
             // Redirect to the exams page
-            window.location.href = "/exams";
+            window.location.href = "exams";
         });
     });
 </script>

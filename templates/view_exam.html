@@ -56,47 +56,45 @@
     var table;
     function exportExam() {
         const examId = new URLSearchParams(window.location.search).get('id');
-        window.location.href = "/export_exam?id=" + examId;
+        window.location.href = "export_exam?id=" + examId;
     }
-    function getExamData(examId) {
-        fetch(`/api/exams/get_exam_data/${examId}`)
-            .then(response => {
-                if (!response.ok) {
-                    throw new Error('网络错误或数据未找到');
+    async function getExamData(examId) {
+        try {
+            const response = await fetch(`api/exams/get_exam_data/${examId}`);
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.detail || '网络错误或数据未找到');
+            }
+            const data = await response.json();
+            var columns = JSON.parse(data.columns);
+            columns.forEach(column => {
+                if (column.columns) {
+                    column.columns.forEach(subColumn => {
+                        if (subColumn.field.includes("original_score")) {
+                            // Set editable
+                            subColumn.editor = "number";
+                            subColumn.editorParams = {
+                                min: 0,
+                                max: 150,
+                                step: 1
+                            };
+                            subColumn.cellEdited = function(cell) {
+                                const rowData = cell.getRow().getData();
+                                const field = cell.getField();
+                                const newValue = cell.getValue();
+                                didEditScore(rowData.id, field, newValue);
+                            };
+                        }
+                    });
                 }
-                return response.json();
-            })
-            .then(data => {
-                var columns = JSON.parse(data.columns);
-                columns.forEach(column => {
-                    if (column.columns) {
-                        column.columns.forEach(subColumn => {
-                            if (subColumn.field.includes("original_score")) {
-                                // Set editable
-                                subColumn.editor = "number";
-                                subColumn.editorParams = {
-                                    min: 0,
-                                    max: 150,
-                                    step: 1
-                                };
-                                subColumn.cellEdited = function(cell) {
-                                    const rowData = cell.getRow().getData();
-                                    const field = cell.getField();
-                                    const newValue = cell.getValue();
-                                    didEditScore(rowData.id, field, newValue);
-                                };
-                            }
-                        });
-                    }
-                });
-                columns[0].frozen = true; // 冻结姓名列
-                table.setColumns(columns);
-                table.setData(JSON.parse(data.data));
-            })
-            .catch(error => {
-                console.error('获取考试数据失败:', error);
-                alert('获取考试数据失败: ' + error.message);
             });
+            columns[0].frozen = true; // 冻结姓名列
+            table.setColumns(columns);
+            table.setData(JSON.parse(data.data));
+        } catch (error) {
+            console.error('获取考试数据失败:', error);
+            alert('获取考试数据失败: ' + error.message);
+        }
     }
     document.addEventListener("DOMContentLoaded", function() {
         const examId = new URLSearchParams(window.location.search).get('id');
@@ -111,6 +109,7 @@
             height: "600px",
             virtualDom: true,
             layout: "fitColumns",
+            placeholder: "正在加载考试数据...",
             columns: []
         });
         getExamData(examId);

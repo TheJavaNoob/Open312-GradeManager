@@ -1,6 +1,5 @@
 import pandas as pd
 import os
-from typing import Optional
 
 def read_excel_file(file_path: str) -> pd.DataFrame:
     """

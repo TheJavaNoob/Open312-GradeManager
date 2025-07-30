@@ -125,14 +125,14 @@ h2{
 var selectedFile = null;
 
 async function uploadExamFile(formData) {
-    const response = await fetch('/api/exams/upload', {
+    const response = await fetch('api/exams/upload', {
         method: 'POST',
         body: formData
     });
     const data = await response.json();
     if (response.ok) {
         alert("考试添加成功！");
-        window.location.href = "/exams";
+        window.location.href = "exams";
     } else {
         const errorData = await response.json();
         if (response.status === 400) {

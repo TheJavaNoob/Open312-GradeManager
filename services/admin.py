@@ -25,8 +25,6 @@ from typing import List, Optional
 from datetime import datetime
 from dataclasses import dataclass
 
-from streamlit import write
-
 from models.auth_models import UserData, UserRole, AddUserResponse
 from models.cohort_models import Cohort
 from database.database_reading import (

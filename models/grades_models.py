@@ -1,12 +1,8 @@
-from altair import Description
-from click import Option
 from pydantic import BaseModel, Field
 from typing import Optional, List
 from datetime import datetime
 from decimal import Decimal
 from enum import IntEnum
-
-from regex import D
 
 class ScoreType(IntEnum):
     """

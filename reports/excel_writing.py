@@ -1,14 +1,8 @@
-import enum
-from tracemalloc import start
-from turtle import st, width
 import openpyxl
 import openpyxl.styles
 import openpyxl.utils
-from sqlalchemy import column
-from streamlit import form
 from models.exams_models import ExamInfo
 from models.grades_models import StudentRecord
-from models.subject_dataclass_helpers import tocol
 from reports.data_formatting import format_class_name, format_combo_string, format_full_student_number, format_subject_name, get_translation_dict
 import pandas as pd
 

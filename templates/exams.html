@@ -26,14 +26,14 @@
 {% block scripts %}
 <script>
     function addExam() {
-        window.location.href = "/add_exam";
+        window.location.href = "add_exam";
     }
     function viewExam(exam_id) {
-        window.location.href = `/view_exam?id=${exam_id}`;
+        window.location.href = `view_exam?id=${exam_id}`;
     }
     function deleteExam(exam_id) {
         if (confirm("确定要删除此考试吗？所有考试数据也会删除并无法恢复。")) {
-            fetch(`/api/exams/${exam_id}`, {
+            fetch(`api/exams/${exam_id}`, {
                 method: 'DELETE',
                 headers: {
                     'Content-Type': 'application/json'
@@ -50,7 +50,7 @@
     document.addEventListener("DOMContentLoaded", function() {
         var getButtons = function(exam_id) {
             return `<button class="table-btn" onclick="viewExam(${exam_id})">查看</button>`+
-                    `<button class="table-btn" onclick="window.location.href='/export_exam?id=${exam_id}'">导出</button>`+
+                    `<button class="table-btn" onclick="window.location.href='export_exam?id=${exam_id}'">导出</button>`+
                      `<button class="table-btn" onclick="deleteExam(${exam_id})">删除</button>`
         }
         var table = new Tabulator("#exams-table", {

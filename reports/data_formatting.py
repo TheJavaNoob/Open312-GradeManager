@@ -1,5 +1,3 @@
-import statistics
-from typing import List
 import pandas as pd
 from models.auth_models import UserRole
 from models.grades_models import ScoreType, Combo, StatisticType

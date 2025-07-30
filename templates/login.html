@@ -78,9 +78,9 @@ Instruction:
         });
         const result = await response.json();
         if (response.ok) {
-            window.location.href = '/';
+            window.location.href = '';
         } else {
-            alert(result.error || '登录失败，请重试');
+            alert(`登录失败：${result.detail}` || '登录失败，请重试');
         }
     });
 </script>

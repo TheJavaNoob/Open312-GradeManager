@@ -1,7 +1,6 @@
 from datetime import datetime
 import os
 import pathlib
-import sqlite3
 import sys
 from pathlib import Path
 

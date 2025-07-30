@@ -1,7 +1,5 @@
 from datetime import datetime
-from decimal import Decimal
-from enum import IntEnum
-from typing import List, Optional
+from typing import Optional
 from pydantic import BaseModel, Field
 
 from models.grades_models import ScoreType

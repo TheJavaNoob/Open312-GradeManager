@@ -12,14 +12,14 @@ Instructions:
 """
 
 import os
-import sqlite3
 from pathlib import Path
 from typing import List
 from models.cohort_models import Cohort
 from database.database_init import init_cohort_database
 from database.database_reading import read_cohort_name_by_id
 
-COHORTS_DATA_DIR = Path("data/cohorts")
+DATA_DIR = os.getenv("OPEN312_DATA_DIR", "data/")
+COHORTS_DATA_DIR = Path(DATA_DIR) / "cohorts"
 
 def add_cohort_database(cohort_id: str, cohort_name: str) -> None:
     """
@@ -37,7 +37,7 @@ def add_cohort_database(cohort_id: str, cohort_name: str) -> None:
     # Check if cohort database already exists
     db_path = COHORTS_DATA_DIR / f"{cohort_id}.sqlite"
     if db_path.exists():
-        raise ValueError(f"Cohort with ID '{cohort_id}' already exists")
+        raise ValueError(f"届次 '{cohort_id}' 已经存在")
     
     # Create and initialize the cohort database
     init_cohort_database(cohort_id, cohort_name)
@@ -55,8 +55,8 @@ def remove_cohort_database(cohort_id: str) -> None:
     db_path = COHORTS_DATA_DIR / f"{cohort_id}.sqlite"
     
     if not db_path.exists():
-        raise ValueError(f"Cohort with ID '{cohort_id}' does not exist")
-    
+        return
+
     # Remove the database file
     db_path.unlink()
 

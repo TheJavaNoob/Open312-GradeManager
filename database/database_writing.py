@@ -1,5 +1,3 @@
-import sqlite3
-import os
 from datetime import datetime
 from typing import List
 from models.auth_models import SessionData, UserData

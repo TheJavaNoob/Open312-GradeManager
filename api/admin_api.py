@@ -16,10 +16,8 @@ from typing import List
 from dataclasses import dataclass
 from pydantic import BaseModel
 
-from matplotlib.tri import TriAnalyzer
-
 from models.auth_models import (
-    UserData, UserRole, AddUserRequest,
+    UserData, AddUserRequest,
     AddUserResponse, AdminSessionsResponse
 )
 from services.admin import (
