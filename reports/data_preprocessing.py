@@ -367,7 +367,7 @@ def compare_student_record(old: StudentRecord, new: StudentRecord, has_subject_s
         old.class_id == new.class_id and
         old.student_number == new.student_number and
         old.name == new.name and
-        old.grade_level <= new.grade_level
+        old.grade_level >= new.grade_level # Considered same if new record is older (smaller grade level)
     )
     if not has_subject_selection or new.subject_combination == Combo.NONE:
         # Exception: We don't consider a change in subject combination if the new one is NONE

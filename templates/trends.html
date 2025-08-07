@@ -17,7 +17,7 @@
         display: flex;
         flex-direction: row;
         max-width: 1300px;
-        min-height: 80vh;
+        min-height: 800px;
     }
     .left-column {
         width: 400px;
@@ -54,7 +54,6 @@
         display: none;
     }
     .radio-button-group label {
-        border: 1px solid #007bff;
         cursor: pointer;
         margin: 0;
         padding: 5px 10px;
@@ -71,23 +70,61 @@
     .button-first {
         border-top-left-radius: 5px;
         border-bottom-left-radius: 5px;
-        border-left: 1px solid #007bff;
     }
     .radio-button-group label:last-of-type,
     .button-last {
         border-top-right-radius: 5px;
         border-bottom-right-radius: 5px;
+        
+    }
+
+    .radio-enabled label{
+        border: 1px solid #007bff;
+    }
+    .radio-enabled label:first-of-type {
+        border-left: 1px solid #007bff;
+    }
+    .radio-enabled label:last-of-type {
         border-right: 1px solid #007bff;
     }
-    .radio-button-group label:hover {
+    .radio-enabled label:hover {
         background-color: #007bff;
         color: white;
     }
-    
+
+    .radio-disabled label {
+        border: 1px solid #999;
+    }
+    .radio-disabled label:first-of-type {
+        border-left: 1px solid #999;
+    }
+    .radio-disabled label:last-of-type {
+        border-right: 1px solid #999;
+    }
+    .radio-disabled input:checked + label {
+        background-color: #999;
+        color: #555;
+    }
+
     #exams-table {
         width: 100%;
         margin-top: 10px;
         max-height: 600px;
+    }
+
+    .error-text{
+        margin-left: 10px;
+    }
+
+    .explainer-text{
+        font-size: 0.9em;
+        color: #666;
+        margin-top: 5px;
+        margin-left: 10px;
+    }
+
+    #update-chart-btn {
+        padding: 7px 10px;
     }
 
 </style>
@@ -100,29 +137,41 @@
             <h3>选择学生</h3>
             <select multiple id="student-filter">
                 <option value="">搜索学生姓名或学号...</option>
-                {# % for student in students %}
-                    <option value="{{ student.id }}" data-pinyin="{{ student.name_pinyin }}">{{ student.name }} ({{ student.full_student_number }})</option>
-                {% endfor % #}
             </select>
             <div class="form-row">
                 <label for="class-select">按班过滤：</label>
-                <select id="class-select">
-                    <option hidden disabled selected value> -- 选择班级 -- </option>
+                <select id="class-select" class="filter-select">
+                    <option hidden selected value> --选择班级-- </option>
+                    {% for class in classes %}
+                        <option value="{{ class.id }}">{{ class.name }}</option>
+                    {% endfor %}
                 </select>
             </div>
-            {# <table id="student-table"></table> #}
         </div>
         <div class="column-seg">
             <h3>选择考试</h3>
-            <input type="text" id="exam-select" placeholder="搜索考试名称...">
+            <input type="text" id="exam-select" placeholder="搜索考试名称..." oninput="filterExams()">
+            <div class="form-row" style="gap: 10px">
+                <select id="subject-filter">
+                    <option value="" selected disabled>--按科目过滤--</option>
+                    <option value="any">所有考试</option>
+                    <option value="all">九科考试</option>
+                    <option value="selected">六科考试</option>
+                </select>
+                <select id="grade-filter">
+                    <option value="" selected disabled>--按年级过滤--</option>
+                    <option value="">所有年级</option>
+                </select>
+                <button style="padding: 5px 15px;" onclick="selectAllExams()">全选</button>
+            </div>
             <table id="exams-table"></table>
         </div>
     </div>
     <div class="right-column" style="flex-grow: 1; padding: 10px;">
-        <div class="column-seg">
+        <div class="column-seg" id="chart-controls">
             <div class="form-row">
-                <label for="exam-select">选择科目：</label>
-                <div class="radio-button-group" id="subject-select">
+                <label>选择科目：</label>
+                <div class="radio-button-group radio-enabled" id="subject-select">
                     <input type="radio" name="subject" value="1" id="subject-1">
                     <label for="subject-1"> 语文</label>
                     <input type="radio" name="subject" value="2" id="subject-2">
@@ -156,29 +205,40 @@
                 </div>
             </div>
             <div class="form-row">
-                <label for="exam-select">选择数据类型：</label>
-                <div class="radio-button-group" id="statistic-select">
-                    <input type="radio" name="statistic" value="0" id="statistic-0" checked>
-                    <label for="statistic-0"> 分数</label>
+                <label>选择数据类型：</label>
+                <div class="radio-button-group radio-enabled" id="statistic-select">
+                    <input type="radio" name="statistic" value="0" id="statistic-0">
+                    <label for="statistic-0" id="stat-lbl-0"> 分数</label>
                     <input type="radio" name="statistic" value="2" id="statistic-2">
-                    <label for="statistic-2"> 班排</label>
-                    <input type="radio" name="statistic" value="3" id="statistic-3">
-                    <label for="statistic-3"> 级排</label>
+                    <label for="statistic-2" id="stat-lbl-2"> 班排</label>
+                    <input type="radio" name="statistic" value="3" id="statistic-3" checked>
+                    <label for="statistic-3" id="stat-lbl-3"> 级排</label>
                 </div>
 
                 <label>选择图表类型：</label>
-                <div class="radio-button-group" id="chart-select">
+                <div class="radio-button-group radio-enabled" id="chart-select">
                     <input type="radio" name="chart" value="1" id="chart-1" checked>
                     <label for="chart-1"> 折线图</label>
                     <input type="radio" name="chart" value="2" id="chart-2">
                     <label for="chart-2"> 雷达图</label>
                 </div>
 
+            </div>
+            <div class="form-row">
+                <label>更多图表设置: </label>
+
+                <input type="checkbox" id="y-start-zero" name="y-start-zero" style="margin-left: 10px;">
+                <label for="y-start-zero" style="margin-left: 0;">Y轴从0开始</label>
+
                 <button id="update-chart-btn" onclick="updateChart()" style="margin-left: 10px">刷新图表</button>
+
+                <div style="flex-grow: 1;"></div>
             </div>
         </div>
         <div class="column-seg">
-            <label class="error-text" id="error-text" style="width: 100%; text-align:center;"></label>
+            <p class="explainer-text" id="error-text" style="width: 100%;">
+                请选择学生与考试...
+            </p>
             <canvas id="trend-chart" width="800" height="400"></canvas>
         </div>
     </div>
@@ -190,20 +250,23 @@
 const examData = {{ exam_infos|safe }};
 const students = {{ students|safe }};
 let trendChart = null;
-
+var trendData = null;
 document.addEventListener("DOMContentLoaded", function () {
-    // TomSelect
+    // UI initialization
     const studentFilter = new TomSelect('#student-filter', {
         maxItems: 5,
         searchField: ['text', 'name_pinyin'],
-        options: students
+        options: students,
+        maxOptions: 80
     });
 
+    populateGradeSelect();
+
+    // Table initialization
     var checkBoxFormatter = function(cell) {
-        return `<input type="checkbox" ${cell.getValue() ? 'checked' : ''} id="checkbox-${cell.getData().id}" class="exam-chk" />`;
+        return `<input type="checkbox" ${cell.getValue() ? 'checked' : ''} id="checkbox-${cell.getData().id}" class="exam-chk" value="${cell.getData().id}"/>`;
     };
 
-    // Tabulator for exams table
     const examsTable = new Tabulator("#exams-table", {
         width: "400px",
         layout: "fitColumns",
@@ -212,141 +275,146 @@ document.addEventListener("DOMContentLoaded", function () {
             { title: "考试日期", field: "date", width: 100 },
             { title: "选择", field: "choice", width: 80 , formatter: checkBoxFormatter, cellClick: function(e, cell) {
                 const checkbox = document.getElementById(`checkbox-${cell.getData().id}`);
-
-
                 if (!checkbox) return;
-                if (checkbox.checked) {
-                    checkbox.checked = false;
-                } else {
-                    checkbox.checked = true;
+                // If clicking directly on checkbox, ignore the cell click
+                if (e.target.tagName !== 'INPUT'){
+                    checkbox.checked = !checkbox.checked;
                 }
 
                 const examIds = getSelectedExams();
                 filterSubjectSelect(examIds);
 
                 updateChart();
-            }},
+            }}
         ],
         data: examData
     });
 
+    // Below are event listeners
     document.querySelectorAll('input[name="subject"], input[name="statistic"], input[name="chart"]').forEach(input => {
         input.addEventListener('change', updateChart);
     });
 
+    // Class filter listeners
+    document.getElementById('class-select').addEventListener('change', function() {
+        const classId = this.value;
+        filterStudentsByClass(classId);
+    });
     studentFilter.on('change', updateChart);
+
+    // Exam table related listeners
+    document.getElementById('subject-filter').addEventListener('change', filterExams);
+    document.getElementById('grade-filter').addEventListener('change', filterExams);
+
+    // Chart controls listeners
+    document.querySelectorAll('#chart-select input').forEach(input => {
+        input.addEventListener('change', function() {
+            updateUIByChartType();
+            updateChart();
+        });
+    });
+
+    document.getElementById('y-start-zero').addEventListener('change', function() {
+        updateChart(false);
+    });
 });
 
-// Get selected values from UI
-function getSelectedStudents() {
+// --- Filtering Functions ---
+function filterStudentsByClass(classId) {
     const studentFilter = document.querySelector('#student-filter').tomselect;
-    const selectedIds = studentFilter.getValue().map(id => parseInt(id));
-    const studentNames = [];
-    
-    selectedIds.forEach(id => {
-        const option = studentFilter.getOption(id);
-        if (option) {
-            // Extract name from "Name (student_id)" format
-            const text = option.textContent;
-            const name = text.split('(')[0];
-            studentNames.push(name);
-        }
-    });
-    
-    return studentNames;
-}
-
-function getSelectedExams() {
-    const selectedExams = [];
-    examData.forEach(exam => {
-        const checkbox = document.getElementById(`checkbox-${exam.id}`);
-        if (checkbox && checkbox.checked) {
-            selectedExams.push(exam.id);
-        }
-    });
-    return selectedExams;
-}
-
-function getSelectedSubject() {
-    const selected = document.querySelector('input[name="subject"]:checked');
-    return selected ? parseInt(selected.value) : 1;
-}
-
-function getSelectedStatistic() {
-    const selected = document.querySelector('input[name="statistic"]:checked');
-    return selected ? parseInt(selected.value) : 1;
-}
-
-function getSelectedChartType() {
-    const selected = document.querySelector('input[name="chart"]:checked');
-    return selected ? parseInt(selected.value) : 1;
-}
-
-// API call to fetch trend data
-async function fetchTrendData() {
-    const studentNames = getSelectedStudents();
-    const examIds = getSelectedExams();
-    
-    if (studentNames.length === 0 && examIds.length === 0) {
-        document.getElementById('error-text').innerText = "请选择学生与考试";
-        return [];
+    // Filter options by classId, but do not remove already selected options
+    let filteredOptions;
+    if (!classId) {
+        filteredOptions = students;
+    } else {
+        filteredOptions = students.filter(opt => opt.class_id === parseInt(classId));
     }
-
-    if (studentNames.length === 0){
-        document.getElementById('error-text').innerText = "请至少选择一个学生";
-        return [];
-    }
-
-    if (examIds.length === 0) {
-        document.getElementById('error-text').innerText = "请至少选择一场考试";
-        return [];
-    }
-
-    document.getElementById('error-text').innerText = "";
-
-    try {
-        const response = await fetch('api/exams/get_trends_data', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                student_names: studentNames,
-                exam_ids: examIds,
-                score_type: getSelectedSubject(),
-                statistic_type: getSelectedStatistic(),
-                chart_type: getSelectedChartType()
-            })
-        });
-
-        if (!response.ok) {
-            const error = await response.json();
-            alert("获取趋势数据失败: " + error.detail);
-            return [];
-        }
-
-        return await response.json();
-    } catch (error) {
-        alert("获取趋势数据失败: " + error);
-        return [];
-    }
-}
-
-// Generate random colors for chart lines
-function generateColor(index) {
-    const colors = [
-        '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', 
-        '#9966FF', '#FF9F40', '#FF6384', '#C9CBCF'
+    // Save current selections
+    const currentValues = studentFilter.getValue();
+    // Clear dropdown options, but keep selected items
+    studentFilter.clearOptions();
+    // Add filtered options and also add selected options if missing from filtered
+    const selectedOptions = students.filter(opt => currentValues.includes(String(opt.value)));
+    const mergedOptions = [
+        ...filteredOptions,
+        ...selectedOptions.filter(opt => !filteredOptions.some(f => f.value === opt.value))
     ];
-    return colors[index % colors.length];
+    studentFilter.addOptions(mergedOptions);
+    studentFilter.refreshOptions(false);
+    // Restore selections
+    studentFilter.setValue(currentValues, true);
+}
+
+function filterExams(){
+    const examsTable = Tabulator.findTable("#exams-table")[0];
+    if (!examsTable) return;
+
+    examsTable.clearFilter();
+
+    // Filter by name
+    const searchTerm = document.getElementById('exam-select').value.trim().toLowerCase();
+    if (searchTerm) {
+        examsTable.addFilter("name", "like", searchTerm);
+    }
+
+    // Filter by subject
+    const subjectFilter = document.getElementById('subject-filter').value;
+    if (subjectFilter === "any") {
+        // Show all exams
+    } else if (subjectFilter === "all") {
+        // Show only full subject exams
+        examsTable.addFilter("subjects_str", "=", "全部");
+    }
+
+    // Filter by grade level
+    const gradeFilter = document.getElementById('grade-filter').value;
+    if (gradeFilter) {
+        examsTable.addFilter("grade_level", "=", parseInt(gradeFilter));
+    }
+}
+
+function selectAllExams() {
+    // Only select exams that are currently visible
+    const examsTable = Tabulator.findTable("#exams-table")[0];
+    if (!examsTable) return;
+
+    const visibleRows = examsTable.getData("active");
+    console.log(`Visible rows: ${visibleRows.length}`);
+    // Check if all visible rows are checked
+    const allChecked = visibleRows.every(rowData => {
+        const checkbox = document.getElementById(`checkbox-${rowData.id}`);
+        return checkbox && checkbox.checked;
+    });
+    console.log(`All checked: ${allChecked}`);
+
+    const setVisibleIDs = new Set(visibleRows.map(rowData => rowData.id));
+
+    // Loop through all checkboxes, set checked state to !allChecked if visible and false if invisible
+    document.querySelectorAll('.exam-chk').forEach(checkbox => {
+        if (setVisibleIDs.has(parseInt(checkbox.value))) {
+            checkbox.checked = !allChecked;
+        } else {
+            checkbox.checked = false; // Uncheck if not visible
+        }
+    });
+
+    // Update subject selection based on selected exams
+    const examIds = getSelectedExams();
+    filterSubjectSelect(examIds);
+    updateChart();
 }
 
 function filterSubjectSelect(exam_ids) {
     if (exam_ids.length === 0) {
-        // Show all subjects if no exams selected
+        // Show all subjects except 10-16 if no exams selected
         document.querySelectorAll('#subject-select input').forEach(input => {
-            input.hidden = false;
-            input.nextElementSibling.hidden = false;
+            if (input.value >= 10 && input.value <= 16) {
+                input.hidden = true;
+                input.nextElementSibling.hidden = true;
+            } else {
+                input.hidden = false;
+                input.nextElementSibling.hidden = false;
+            }
         });
         return;
     }
@@ -399,74 +467,395 @@ function filterSubjectSelect(exam_ids) {
     // Check if current selection is still valid
     const currentSelection = document.querySelector('input[name="subject"]:checked');
     if (currentSelection && !availableOptions.has(parseInt(currentSelection.value))) {
-        // Reset to largest available value
+        // Reset to largest available value if not
         currentSelection.checked = false;
         if (maxAvailableValue > 0) {
             const newSelection = document.querySelector(`#subject-${maxAvailableValue}`);
             if (newSelection) {
                 newSelection.checked = true;
             }
+        }else{
+            // If no subjects available, display an error
+            displayError("所选的几场考试没有共同科目");
+            if (trendChart) {
+                trendChart.destroy();
+                trendChart = null;
+            }
         }
     }
 }
 
-// Render chart
-async function updateChart() {
+// --- UI Update Functions ---
+function updateUIByChartType() {
     const chartType = getSelectedChartType();
-    const data = await fetchTrendData();
+    const subjectSelect = document.getElementById('subject-select');
+    const statisticSelect = document.getElementById('statistic-select');
+    var disableSubjectSel = false;
+    if (chartType === 1) { // Line chart
+        subjectSelect.classList.remove('radio-disabled');
+        subjectSelect.classList.add('radio-enabled');
+        document.getElementById('stat-lbl-2').textContent = "班排";
+        document.getElementById('stat-lbl-3').textContent = "级排";
+        disableSubjectSel = false;
+    } else if (chartType === 2) { // Radar chart
+        subjectSelect.classList.add('radio-disabled');
+        subjectSelect.classList.remove('radio-enabled');
+        document.getElementById('stat-lbl-2').textContent = "班排比";
+        document.getElementById('stat-lbl-3').textContent = "级排比";
+        disableSubjectSel = true;
+    }
+    for (let i = 1; i <= 17; i++) {
+        const input = document.getElementById(`subject-${i}`);
+        if (input) {
+            input.disabled = disableSubjectSel;
+        }
+    }
+}
+
+function translateGradeLevel(grade) {
+    const gradeMap = ["初一", "初二", "初三", "高一", "高二", "高三"];
+    if (grade < 1 || grade > 6) {
+        return `未知年级(${grade})`;
+    }
+    return gradeMap[grade - 1];
+}
+
+function populateGradeSelect(){
+    // Take all unique grade levels from examData, they should be ints
+    const gradeSelect = document.getElementById('grade-filter');
+    const uniqueGrades = new Set();
+    examData.forEach(exam => {
+        if (exam.grade_level) {
+            uniqueGrades.add(parseInt(exam.grade_level));
+        }
+    });
+
+    const listGradesSorted = Array.from(uniqueGrades).sort();
+
+    listGradesSorted.forEach(grade => {
+        const option = document.createElement('option');
+        option.value = grade;
+        option.textContent = translateGradeLevel(grade);
+        gradeSelect.appendChild(option);
+    });
+}
+
+function displayError(message) {
+    const errorLabel = document.getElementById('error-text');
+    errorLabel.classList.remove('explainer-text');
+    errorLabel.classList.add('error-text');
+    errorLabel.innerText = message;
+}
+
+function displayExplainer(message) {
+    const errorLabel = document.getElementById('error-text');
+    errorLabel.classList.remove('error-text');
+    errorLabel.classList.add('explainer-text');
+    errorLabel.innerText = message;
+}
+
+// --- UI Getters ---
+function getSelectedExams() {
+    const selectedExams = [];
+    examData.forEach(exam => {
+        const checkbox = document.getElementById(`checkbox-${exam.id}`);
+        if (checkbox && checkbox.checked) {
+            selectedExams.push(exam.id);
+        }
+    });
+    return selectedExams;
+}
+
+function getSelectedSubject() {
+    const selected = document.querySelector('input[name="subject"]:checked');
+    return selected ? parseInt(selected.value) : 1;
+}
+
+function getSelectedStatistic() {
+    const selected = document.querySelector('input[name="statistic"]:checked');
+    return selected ? parseInt(selected.value) : 1;
+}
+
+function getSelectedChartType() {
+    const selected = document.querySelector('input[name="chart"]:checked');
+    return selected ? parseInt(selected.value) : 1;
+}
+
+function getSelectedStudents() {
+    const studentFilter = document.querySelector('#student-filter').tomselect;
+    const selectedIds = studentFilter.getValue().map(id => parseInt(id));
+    const studentNames = [];
+    
+    selectedIds.forEach(id => {
+        const option = studentFilter.getOption(id);
+        if (option) {
+            // Extract name from "Name (student_id)" format
+            const text = option.textContent;
+            const name = text.split('(')[0];
+            studentNames.push(name);
+        }
+    });
+    
+    return studentNames;
+}
+
+// API call to fetch trend data
+async function fetchTrendData() {
+    const studentNames = getSelectedStudents();
+    const examIds = getSelectedExams();
+    
+    if (studentNames.length === 0 && examIds.length === 0) {
+        displayError("请选择学生与考试");
+        return [];
+    }
+
+    if (studentNames.length === 0){
+        displayError("请至少选择一个学生");
+        return [];
+    }
+
+    if (examIds.length === 0) {
+        displayError("请至少选择一场考试");
+        return [];
+    }
+
+    displayExplainer("加载中...");
+
+    try {
+        const response = await fetch('api/exams/get_trends_data', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                student_names: studentNames,
+                exam_ids: examIds,
+                score_type: getSelectedSubject(),
+                statistic_type: getSelectedStatistic(),
+                chart_type: getSelectedChartType()
+            })
+        });
+
+        if (!response.ok) {
+            const error = await response.json();
+            if (response.status < 500) {
+                displayError("获取趋势数据失败，请刷新图表或重试： " + error.message);
+            } else {
+                displayError("获取趋势数据失败，服务器错误，请联系管理员");
+            }
+            return [];
+        }
+
+        // Successfully fetched data
+        const data = await response.json();
+        if (data.length === 0) {
+            displayError("所选学生与考试没有共同科目或数据");
+            return [];
+        }
+
+        // Reset error message
+        document.getElementById('error-text').innerText = '';
+
+        return data;
+    } catch (error) {
+        displayError("获取趋势数据失败，请刷新图表或重试");
+        return [];
+    }
+}
+
+// --- Graphing Functions ---
+function generateColor(index) {
+    // Max 5 students, 8 colors for redundancy
+    const colors = [
+        '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', 
+        '#9966FF', '#FF9F40', '#FF6384', '#C9CBCF'
+    ];
+    return colors[index % colors.length];
+}
+
+function populateLineChart(data, examIDs, ctx, statisticType) {
+    const colorIndices = new Set();
     if (data.length === 0) {
+        displayError("所选学生与考试没有共同科目或数据");
+        return;
+    }
+    if (data.length > 5) {
+        displayError("最多只能选择5个学生");
+        return;
+    }
+    const datasets = data.map((studentData, index) => {
+        const number = students.find(s => s.text.startsWith(studentData.student_name)).value || (index + 1);
+        var colorIndex = number % 8;
+        while (colorIndices.has(colorIndex)) {
+            colorIndex++;
+        }
+        colorIndices.add(colorIndex);
+        return {
+            label: studentData.student_name,
+            data: studentData.values,
+            borderColor: generateColor(colorIndex),
+            backgroundColor: generateColor(colorIndex) + '20',
+            tension: 0.1
+        };
+    });
+    // Begin at zero only if statistic type is score
+    const shouldBeginAtZero = document.getElementById('y-start-zero').checked;
+    const minValue = shouldBeginAtZero ? 0 : Math.min(...datasets.flatMap(ds => ds.data.filter(v => v !== null && v !== undefined)));
+
+    /*{label: "林昊翔", data: [360, 358], borderColor: "#FF6384", backgroundColor: "#FF638420", tension: 0.1}*/
+    trendChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: examIDs.map(examId => {
+                const exam = examData.find(e => e.id === examId);
+                return exam ? exam.name : `考试 ${examId}`;
+            }),
+            datasets: datasets
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                title: {
+                    display: true,
+                    text: `${statisticType}趋势图`
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: shouldBeginAtZero,
+                    min: Math.floor(minValue * 0.8),
+                    reverse: getSelectedStatistic() > 1 // Reverse for rankings
+                }
+            }
+        }
+    });
+}
+
+function populateRadarChart(data, examIDs, ctx, statisticType) {
+    /*
+    Incoming data:
+    {
+        subjects: ["语文", "数学", "英语", ...],
+        data: [
+            {
+                student: "张三",
+                values: [360, 358, nan, ...] // same length as subjects
+            },...
+        ]
+    }
+    */
+    // Radar chart
+    const labels = data.subjects;
+    const colorIndices = new Set();
+    if (data.data.length === 0) {
+        displayError("所选学生与考试没有共同科目或数据");
+        return;
+    }
+    if (data.data.length > 5) {
+        displayError("最多只能选择5个学生");
+        return;
+    }
+    const nameNumberMap = getSelectedStudents().reduce((acc, name, index) => {
+        acc[name] = index + 1; // Start numbering from 1
+        return acc;
+    }, {});
+    const datasets = data.data.map((studentData, index) => {
+        const number = parseInt(students.find(s => s.text.startsWith(studentData.student_name)).value) || (index + 1);
+        var colorIndex = number % 8;
+        while (colorIndices.has(colorIndex)) {
+            colorIndex++;
+        }
+        colorIndices.add(colorIndex);
+
+        return {
+            label: studentData.student_name,
+            data: studentData.values,
+            borderColor: generateColor(colorIndex),
+            backgroundColor: generateColor(colorIndex) + '20',
+            fill: true
+        };
+    });
+
+    const minValue = Math.min(...datasets.flatMap(ds => ds.data.filter(v => v !== null && v !== undefined)));
+
+    trendChart = new Chart(ctx, {
+        type: 'radar',
+        data: {
+            labels: labels,
+            datasets: datasets
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                title: {
+                    display: true,
+                    text: `${statisticType}雷达图`
+                }
+            },
+            scales: {
+                r: {
+                    // Begin at 80% of the min value to avoid cluttering at the edge
+                    min: minValue * 0.8,
+                    beginAtZero: document.getElementById('y-start-zero').checked,
+                    ticks: {
+                        callback: function(value) {
+                            if (getSelectedStatistic() === 2 || getSelectedStatistic() === 3) {
+                                // For rankings, show percentage
+                                return value === null ? 'N/A' : `${(value).toFixed(0)}%`;
+                            }
+                            return value === null ? 'N/A' : value;
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+async function updateChart(doRetrieve = true) {
+    const chartType = getSelectedChartType();
+
+    if (trendData == null || doRetrieve) {
+        trendData = await fetchTrendData();
+    }
+
+    if (trendData.length === 0) {
         if (trendChart) {
             trendChart.destroy();
             trendChart = null;
         }
         return;
     }
-
     const ctx = document.getElementById('trend-chart').getContext('2d');
-    
     if (trendChart) {
         trendChart.destroy();
     }
-    if (chartType === 1) {
-        // Line chart
-        const datasets = data.map((studentData, index) => ({
-            label: studentData.student_name,
-            data: studentData.values,
-            borderColor: generateColor(index),
-            backgroundColor: generateColor(index) + '20',
-            tension: 0.1
-        }));
-        examIDs = getSelectedExams();
-        statisticType = ["分数", "", "班排", "级排"][getSelectedStatistic()];
-        /*{label: "林昊翔", data: [360, 358], borderColor: "#FF6384", backgroundColor: "#FF638420", tension: 0.1}*/
-        trendChart = new Chart(ctx, {
-            type: 'line',
-            data: {
-                labels: examIDs.map(examId => {
-                    const exam = examData.find(e => e.id === examId);
-                    return exam ? exam.name : `考试 ${examId}`;
-                }),
-                datasets: datasets
-            },
-            options: {
-                responsive: true,
-                plugins: {
-                    title: {
-                        display: true,
-                        text: `${statisticType}趋势图`
-                    }
-                },
-                scales: {
-                    y: {
-                        beginAtZero: getSelectedStatistic() === 1, // Only start from 0 for scores
-                        reverse: getSelectedStatistic() > 1 // Reverse for rankings
-                    }
-                }
+    examIDs = getSelectedExams();
+    statisticType = ["分数", "", "班排", "级排"][getSelectedStatistic()];
+    try{
+        if (chartType === 1) {
+            // Line chart
+            populateLineChart(trendData, examIDs, ctx, statisticType);
+            // Set dimensions to 800x400px
+            if (trendChart) {
+                trendChart.canvas.parentNode.style.width = '800px';
+                trendChart.canvas.parentNode.style.height = '400px';
             }
-        });
-    } else if (chartType === 2) {
-        // Radar chart, to be implemented
-        
+        } else if (chartType === 2) {
+            // Radar chart
+            populateRadarChart(trendData, examIDs, ctx, statisticType);
+            // Set dimensions to 400x400px
+            if (trendChart) {
+                trendChart.canvas.parentNode.style.width = '500px';
+                trendChart.canvas.parentNode.style.height = '500px';
+            }
+            displayExplainer("排名比例指后百分比，如80%表示前20%"+
+            "\n选考科目默认为赋分"+
+            "\n数据是多场考试的平均值");
+        }
+    } catch (error) {
+        displayError("图表渲染失败，请刷新图表或重试");
+        console.log(error);
     }
 }
 </script>

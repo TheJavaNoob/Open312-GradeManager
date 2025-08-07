@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from database.database_conn import open_db
 from database.database_reading import read_exam_data_by_id
 from reports.data_analysis import analyze_data
-from services.exams import get_exam_data_as_json
+from services.exams import get_exam_data_table
 from services.cohorts import get_classes_as_json
 
 if False:

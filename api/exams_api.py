@@ -8,9 +8,9 @@ from pathlib import Path
 from api.auth_api import require_cohort, require_session
 from models.grades_models import ScoreType, StatisticType
 from services.auth import get_user_by_session_id
-from services.exams import get_all_exam_info, get_exam_data_as_json, get_exam_info_by_id, upload_exam, delete_exam_by_id, export_exam_data_to_excel
+from services.exams import get_all_exam_info, get_exam_data_table, get_exam_info_by_id, upload_exam, delete_exam_by_id, export_exam_data_to_excel
 from models.exams_models import ExamInfo, GetExamDataResponse, UploadExamResponse, SubsheetType
-from services.trends import get_trends_data_as_json
+from services.trends import get_radar_data, get_trends_data
 
 router = APIRouter(prefix="/exams", tags=["Exams"])
 
@@ -82,7 +82,7 @@ def get_exam_data_api(exam_id: int,
                       cohort_id: str = Depends(require_cohort)):
     try:
         
-        response = get_exam_data_as_json(cohort_id, exam_id, do_use_original_scores)
+        response = get_exam_data_table(cohort_id, exam_id, do_use_original_scores)
         return response
     
     except FileNotFoundError as e:
@@ -138,18 +138,27 @@ class GetTrendDataRequest(BaseModel):
     exam_ids: List[int]
     score_type: ScoreType
     statistic_type: StatisticType
+    chart_type: int # 1 for line chart, 2 for radar chart
 
 @router.post("/get_trends_data")
 def get_trends_data_api(request: GetTrendDataRequest, 
                         session_id: str = Depends(require_session), 
                         cohort_id: str = Depends(require_cohort)):
     try:
-        response = get_trends_data_as_json(cohort_id, 
-                                  request.student_names, 
-                                  request.exam_ids, 
-                                  request.score_type, 
-                                  request.statistic_type)
-        print(response)
+        if request.chart_type == 1:
+            response = get_trends_data(cohort_id, 
+                                    request.student_names, 
+                                    request.exam_ids, 
+                                    request.score_type, 
+                                    request.statistic_type)
+        elif request.chart_type == 2:
+            response = get_radar_data(cohort_id, 
+                                    request.exam_ids, 
+                                    request.student_names, 
+                                    request.statistic_type)
+        else:
+            raise HTTPException(status_code=400, detail="无效的图表类型")
+
         return response
 
     except FileNotFoundError as e:

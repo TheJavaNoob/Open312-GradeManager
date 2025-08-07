@@ -20,6 +20,10 @@ h2{
     border: 1px solid #ccc;
 }
 
+.form-row label{
+    min-width: 5em;
+}
+
 .file-upload-area {
     border: 2px dashed #ccc;
     border-radius: 8px;
@@ -64,6 +68,7 @@ h2{
 
 .error-area {
     background-color: #f8d7da;
+    color: #721c24;
     font-size: 14px;
     margin-top: 10px;
     padding: 10px;
@@ -101,18 +106,11 @@ h2{
                 <div class="file-info" id="file-info" style="display: none;"></div>
             </div>
         </div>
-
-        <div class="form-row">
-            <span class="error-area" style="display: none;">
-            </span>
-            <span class="success-area" style="display: none;">
-            </span>
-        </div>
         
         <div class="form-sep"></div>
 
         <div class="form-row">
-            <button type="submit" class="submit-btn">提交</button>
+            <button type="submit" class="submit-btn" id="submit-btn">提交</button>
         </div>
     </form>
 </div>
@@ -132,17 +130,23 @@ async function uploadExamFile(formData) {
     const data = await response.json();
     if (response.ok) {
         alert("考试添加成功！");
-        window.location.href = "exams";
+        const fileInfo = document.getElementById('file-info');
+        fileInfo.style.display = 'block';
+        fileInfo.classList.remove('error-area');
+        fileInfo.classList.add('file-info');
+        fileInfo.textContent = data.message || "考试文件上传成功！";
     } else {
-        const errorData = await response.json();
         if (response.status === 400) {
-            document.querySelector('.error-area').textContent = errorData.detail;
+            const fileInfo = document.getElementById('file-info');
+            fileInfo.style.display = 'block';
+            fileInfo.classList.remove('file-info');
+            fileInfo.classList.add('error-area');
+            fileInfo.textContent = `输入数据错误：${data.detail || "输入数据有错误，请检查"}`;
             alert("输入数据有错误，请检查");
         } else {
-            alert("上传考试失败，" + errorData.detail);
+            alert("上传考试失败，" + data.detail);
         }
     }
-    return response;
 }
 
 document.getElementById('add-exam-form').addEventListener('submit', async function(event) {
@@ -158,8 +162,30 @@ document.getElementById('add-exam-form').addEventListener('submit', async functi
 
     formData.append('file', selectedFile);
 
+    document.getElementById('submit-btn').disabled = true;
+    document.getElementById('submit-btn').textContent = '正在上传...';
+
     await uploadExamFile(formData);
+
+    document.getElementById('submit-btn').disabled = false;
+    document.getElementById('submit-btn').textContent = '提交';
 });
+
+function handleFiles(files) {
+    if (files.length > 0) {
+        const file = files[0];
+        fileInfo.textContent = `已选择文件：${file.name}`;
+        fileInfo.style.display = 'block';
+        if (document.getElementById('exam-name').value === '') {
+            // Set exam name to file name without extension
+            document.getElementById('exam-name').value = file.name.replace(/\.(xlsx|xls)$/, '');
+        }
+        selectedFile = file;
+    } else {
+        fileInfo.style.display = 'none';
+    }
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     const uploadArea = document.getElementById('file-upload-area');
     const fileInput = document.getElementById('file-input');
@@ -195,21 +221,7 @@ document.addEventListener('DOMContentLoaded', function() {
         uploadArea.classList.remove('dragover');
         handleFiles(e.dataTransfer.files);
     });
-    
-    function handleFiles(files) {
-        if (files.length > 0) {
-            const file = files[0];
-            fileInfo.textContent = `已选择文件：${file.name}`;
-            fileInfo.style.display = 'block';
-            if (document.getElementById('exam-name').value === '') {
-                // Set exam name to file name without extension
-                document.getElementById('exam-name').value = file.name.replace(/\.(xlsx|xls)$/, '');
-            }
-            selectedFile = file;
-        } else {
-            fileInfo.style.display = 'none';
-        }
-    }
+
 });
 </script>
 {% endblock %}

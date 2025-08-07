@@ -23,8 +23,11 @@ def analyze_data(df, exam_info: ExamInfo, subsheets_included:list[SubsheetType]|
         - Normalized scores for elective subjects (if not provided)
         - Total scores (total3, total4, total6, total9, total7, total_incomplete)
         - Class and grade ranks for each subject and total
+        - df is NOT sorted in place, reassign df to ret["main"] to keep sorted DataFrame
+        
         Modifies exam_info to include:
         - totals_included: set of ScoreType that includes all total scores calculated
+        
         
     Returns:
     A dict of:
@@ -40,17 +43,17 @@ def analyze_data(df, exam_info: ExamInfo, subsheets_included:list[SubsheetType]|
         
     exam_info.totals_included = populate_all_totals(df, exam_info)
     
-    df_absence = build_absence_dataframe(df, exam_info)
-
     populate_class_grade_ranks(df, exam_info)
 
-    # return df, df_absence, df, df
+    df_absence, df_class, df_segmented, df_subsheets = None, None, None, None
 
-    df_class = build_class_dataframe(df, exam_info)
-    
-    df_segmented = build_segmented_dataframe(df, exam_info)
-    
     if subsheets_included is not None:
+        df_absence = build_absence_dataframe(df, exam_info)
+        
+        df_class = build_class_dataframe(df, exam_info)
+        
+        df_segmented = build_segmented_dataframe(df, exam_info)
+    
         df_subsheets = build_subsheet_dataframes(df, subsheets_included, exam_info)
     
     format_table_data(df, exam_info, format_str="gccss")
@@ -62,7 +65,7 @@ def analyze_data(df, exam_info: ExamInfo, subsheets_included:list[SubsheetType]|
         "absence": df_absence,
         "class": df_class,
         "segmented": df_segmented,
-        "subsheets": df_subsheets if subsheets_included is not None else None
+        "subsheets": df_subsheets
     }
 
 def analyze_data_for_trend(df, exam_info:ExamInfo):

@@ -3,8 +3,6 @@
 {% block title %}系统管理{% endblock %}
 
 {%block head %}
-<script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css">
 <link href="https://unpkg.com/tabulator-tables@6.3.1/dist/css/tabulator.min.css" rel="stylesheet">
  <script type="text/javascript" src="https://unpkg.com/tabulator-tables@6.3.1/dist/js/tabulator.min.js"></script>
 <style>
@@ -229,7 +227,7 @@
                 return;
             }
             const cohortId = year + document.getElementById('new-cohort-grade').value;
-            const cohortName = `${year}年${document.getElementById('new-cohort-grade').value === 'c' ? '初中' : '高中'}`;
+            const cohortName = `${year}级${document.getElementById('new-cohort-grade').value === 'c' ? '初中' : '高中'}`;
             addCohort(year, cohortId, cohortName);
         };
     }

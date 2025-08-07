@@ -16,13 +16,15 @@ def format_user_role(role: UserRole):
 def format_included_subjects(subject_ids: set[ScoreType]) -> str:
     if not subject_ids:
         return "无科目"
-    if subject_ids == get_subjects_from_total(ScoreType.TOTAL3, Combo.NONE):
+    if subject_ids == get_subjects_from_total(ScoreType.TOTAL3):
         return "三科"
-    elif subject_ids == get_subjects_from_total(ScoreType.TOTAL9, Combo.NONE):
+    elif subject_ids == get_subjects_from_total(ScoreType.TOTAL9):
+        # TOTAL6 is included here since all 9 subjects are included
         return "全部"
-    elif subject_ids == get_subjects_from_total(ScoreType.TOTAL7, Combo.NONE):
+    elif subject_ids == get_subjects_from_total(ScoreType.TOTAL7):
         return "全部"
-    elif subject_ids == [ScoreType.CHINESE, ScoreType.MATH, ScoreType.ENGLISH, ScoreType.PHYSICS, ScoreType.HISTORY]:
+    elif subject_ids == get_subjects_from_total(ScoreType.TOTAL3_HISTORY) or\
+            subject_ids == get_subjects_from_total(ScoreType.TOTAL3_PHYSICS):
         return "四科"
     else:
         return "".join(format_subject_abbreviation(s) for s in subject_ids)

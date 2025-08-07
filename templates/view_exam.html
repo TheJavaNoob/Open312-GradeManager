@@ -20,10 +20,21 @@
     .exam-date {
         color: #555;
     }
+    .form-row{
+        gap: 0;
+    }
     .form-row select {
         max-width: fit-content;
+        margin-left: 5px;
+        margin-right: 20px;
         height: auto;
         padding: 0;
+    }
+
+    .form-row input {
+        max-width: 12em;
+        flex-grow: 0;
+        margin-right: 20px;
     }
 
 </style>
@@ -37,15 +48,30 @@
 
         <div style="flex-grow: 1;"></div>
 
-        <label>按班级过滤：</label>
-        <select id="class-filter" onchange="table.setFilter('class_id', '=', this.value)">
+        <button class="create-btn" onclick="javascript:exportExam()">导出数据</button>
+    </div>
+    <div class="form-row">
+        <label>按班级过滤: </label>
+        <select id="class-filter" onchange="filterByClass(this.value)">
             <option value="">所有班级</option>
             {% for clazz in classes %}
                 <option value="{{ clazz.name }}">{{ clazz.name }}</option>
             {% endfor %}
         </select>
 
-        <button class="create-btn" onclick="javascript:exportExam()">导出数据</button>
+        <label>按选科过滤: </label>
+        <select id="combo-filter" onchange="filterByCombo(this.value)">
+            <option value="">所有选科</option>
+            <option value="物">物理类</option>
+            <option value="历">历史类</option>
+            {% for combo in combos %}
+                <option value="{{ combo.name }}">{{ combo.name }}</option>
+            {% endfor %}
+        </select>
+
+        <input type="text" id="student-filter" placeholder="搜索姓名或学号..." oninput="filterByNameNumber(this.value)">
+
+        <div style="flex-grow: 1;"></div>
     </div>
     <table id="exam-table"></table>
 </div>
@@ -54,9 +80,38 @@
 {% block scripts %}
 <script>
     var table;
+    function filterByNameNumber(value) {
+        if (value) {
+            // Nested array to use OR criteria for name and student_number
+            table.setFilter([[
+                {field: "name", type: "like", value: value},
+                {field: "pinyin", type: "like", value: value},
+                {field: "student_number", type: "like", value: value}
+            ]]);
+        } else {
+            table.clearFilter();
+        }
+    }
     function exportExam() {
         const examId = new URLSearchParams(window.location.search).get('id');
         window.location.href = "export_exam?id=" + examId;
+    }
+    function filterByClass(classId){
+        if (classId) {
+            table.setFilter("class_id", "=", classId);
+        } else {
+            table.clearFilter();
+        }
+    }
+    function filterByCombo(comboId){
+        console.log("Filtering by combo:", comboId);
+        if (comboId) {
+            table.setFilter([
+                {field: "subject_combination", type: "like", value: comboId}
+            ]);
+        } else {
+            table.clearFilter();
+        }
     }
     async function getExamData(examId) {
         try {

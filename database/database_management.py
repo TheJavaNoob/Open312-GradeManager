@@ -22,15 +22,6 @@ DATA_DIR = os.getenv("OPEN312_DATA_DIR", "data/")
 COHORTS_DATA_DIR = Path(DATA_DIR) / "cohorts"
 
 def add_cohort_database(cohort_id: str, cohort_name: str) -> None:
-    """
-    Create a new cohort database if it doesn't already exist.
-    
-    Args:
-        cohort_id: The unique identifier for the cohort
-        
-    Raises:
-        ValueError: If the cohort already exists
-    """
     # Ensure the cohorts directory exists
     COHORTS_DATA_DIR.mkdir(parents=True, exist_ok=True)
     
@@ -43,15 +34,6 @@ def add_cohort_database(cohort_id: str, cohort_name: str) -> None:
     init_cohort_database(cohort_id, cohort_name)
 
 def remove_cohort_database(cohort_id: str) -> None:
-    """
-    Remove an existing cohort database.
-    
-    Args:
-        cohort_id: The unique identifier for the cohort
-        
-    Raises:
-        ValueError: If the cohort does not exist
-    """
     db_path = COHORTS_DATA_DIR / f"{cohort_id}.sqlite"
     
     if not db_path.exists():
@@ -61,12 +43,6 @@ def remove_cohort_database(cohort_id: str) -> None:
     db_path.unlink()
 
 def read_all_cohorts() -> List[Cohort]:
-    """
-    Get all cohorts by scanning the cohort databases directory.
-    
-    Returns:
-        List of Cohort objects
-    """
     cohorts = []
     
     # Ensure the cohorts directory exists

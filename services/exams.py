@@ -4,6 +4,7 @@ import os
 import shutil
 from datetime import datetime
 from fastapi import UploadFile
+from pypinyin import load_single_dict, lazy_pinyin, Style
 
 from database.database_reading import (
     read_all_exam_info,
@@ -14,10 +15,11 @@ from database.database_reading import (
 )
 from database.database_writing import erase_exam_by_id
 from models.exams_models import ExamInfo, GetExamDataResponse, SubsheetType, UploadExamResponse
-from models.grades_models import ScoreType
+from models.grades_models import Combo, ScoreType
 from models.subject_dataclass_helpers import get_subjects_from_total, infer_totals_included
 from reports.data_analysis import analyze_data
 from reports.data_formatting import (
+    format_combo_string,
     format_grade_level,
     format_included_subjects,
     format_subject_name,
@@ -27,14 +29,15 @@ from database.database_conn import open_db
 from reports.data_preprocessing import preprocess_and_save_data
 from reports.excel_reading import read_excel_file
 from reports.excel_writing import assemble_exam_workbook
+from services.students import get_pinyin_translation_dict
 
-def get_all_exam_info(cohort_id:str) -> List[ExamInfo]:
+def get_all_exam_info(cohort_id:str, sorted: bool=True) -> List[ExamInfo]:
     with open_db(cohort_id):
-        return read_all_exam_info()
-    
-def get_all_exam_info_as_json(cohort_id: str) -> str:
-    exams = get_all_exam_info(cohort_id)
-    return f"[{','.join(exam.model_dump_json() for exam in exams)}]"
+        exam_infos = read_all_exam_info()
+        if exam_infos is None and sorted:
+            exam_infos.sort(key=lambda x: x.exam_date, reverse=False)
+            
+        return exam_infos
 
 def get_formatted_exam_info_table(cohort_id: str) -> list[dict]:
     ret = []
@@ -96,8 +99,8 @@ def upload_exam(cohort_id: str, file: UploadFile, exam_name: str, exam_date: str
         exam_id, subjects_included, updated_record_count = preprocess_and_save_data(df_raw, exam_name, exam_date, creator)
 
         response_str = f"考试数据上传成功：\n"
-        response_str += f"发现科目：{', '.join([format_subject_name(subject) for subject in subjects_included])}\n"
-        response_str += f"更新了{updated_record_count}条学生记录。\n"
+        response_str += f"发现科目：{'、 '.join([format_subject_name(subject) for subject in subjects_included])}，"
+        response_str += f"更新了{updated_record_count}条学生信息。"
         
         return UploadExamResponse(
             exam_id=exam_id,
@@ -108,11 +111,11 @@ def delete_exam_by_id(cohort_id: str, exam_id: int) -> None:
     with open_db(cohort_id):
         erase_exam_by_id(exam_id)
 
-def get_exam_data_as_json(cohort_id: str, exam_id: int, do_use_original_scores: bool) -> GetExamDataResponse:
+def get_exam_data_table(cohort_id: str, exam_id: int, do_use_original_scores: bool) -> GetExamDataResponse:
     with open_db(cohort_id):
         df, exam_info = read_exam_data_by_id(exam_id)
         
-        analyze_data(df, exam_info)
+        df = analyze_data(df, exam_info)["main"]
 
         df_json, columns = convert_exam_data_to_json(df)
         return GetExamDataResponse(
@@ -130,14 +133,14 @@ def convert_exam_data_to_json(df):
             columns_dict.setdefault("", []).append({
                 "title": translation_dict.get(top, top),
                 "field": f"{top}",
-                "width": 80 if ("score" in top or "rank" in top) else 90  # Example width logic
+                "width": 80 if ("score" in top or "rank" in top) else 95
             })
         else:
             # Nested column under top
             columns_dict.setdefault(top, []).append({
                 "title": translation_dict.get(sub, sub),
                 "field": f"{top}_{sub}",
-                "width": 80 if ("score" in sub or "rank" in sub) else 90  # Example width logic
+                "width": 80 if ("score" in sub or "rank" in sub) else 95
             })
     
     # Convert to Tabulator's nested columns format
@@ -152,6 +155,12 @@ def convert_exam_data_to_json(df):
                 "title": translation_dict.get(parent, parent),
                 "columns": children
             })
+    
+    # Add Pinyin column, not displayed in the table
+    pinyin_dict = get_pinyin_translation_dict()
+    load_single_dict({ord(k): v[0] for k, v in pinyin_dict.items()})
+    df[("pinyin", "")] = df[("name", "")].apply(lambda x: "".join(lazy_pinyin(x, style=Style.NORMAL)) if isinstance(x, str) else "")
+
     
     df.columns = [f"{col[0]}_{col[1]}" if col[1] else col[0] for col in df.columns]
 
@@ -181,3 +190,11 @@ def export_exam_data_to_excel(cohort_id: str,
         wb.save(file_path)
         
     return file_path
+
+def get_all_combos():
+    for combo in Combo:
+        if combo != Combo.NONE:
+            yield {
+                "id": combo.value,
+                "name": format_combo_string(combo)
+            }

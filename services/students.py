@@ -9,6 +9,7 @@ Instructions:
 
 from typing import Optional, Dict, List
 from pypinyin import lazy_pinyin, load_single_dict, Style
+import pandas as pd
 
 from database.database_conn import open_db
 from database.database_reading import read_all_classes, read_all_students, read_cohort_name_by_id
@@ -43,8 +44,8 @@ def get_classes(cohort_id: str) -> List[Class]:
     with open_db(cohort_id):
         return read_all_classes()
     
-def get_all_students_formatted(cohort_id: str):
-    names_dict = {
+def get_pinyin_translation_dict():
+    return {
         "解": ["xie"],
         "区": ["ou"],
         "重": ["chong"],
@@ -74,10 +75,12 @@ def get_all_students_formatted(cohort_id: str):
         "乐": ["yue"],
         "盛": ["sheng"]
     }
-
+    
+def get_all_students_formatted(cohort_id: str):
     with open_db(cohort_id):
         student_records = read_all_students()
         
+    names_dict = get_pinyin_translation_dict()
     load_single_dict({ord(k): v[0] for k, v in names_dict.items()})
     
     data_list = []

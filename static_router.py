@@ -4,10 +4,12 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from typing import Optional
 import os
 
+from models.grades_models import Combo
+from reports.data_formatting import format_combo_string
 from services.admin import get_all_users_safe_json
 from services.auth import get_current_cohort_id, get_user_by_session_id, verify_session
 from services.students import get_all_cohorts, get_all_cohorts_as_json, get_all_students_formatted, get_classes, get_cohort_by_id
-from services.exams import get_all_exam_info, get_exam_info_by_id, get_formatted_exam_info_table
+from services.exams import get_all_combos, get_all_exam_info, get_exam_info_by_id, get_formatted_exam_info_table
 from services.trends import get_formatted_exam_trends_table
 
 # Configure templates
@@ -41,6 +43,7 @@ def validate_auth_and_cohort(request: Request, require_cohort: bool = True):
     """
     session_id = get_session_id(request)
     
+    
     if not session_id or not verify_session(session_id):
         # No session ID found, redirect to login
         return RedirectResponse(url=ROOT_PATH + "login", status_code=302)
@@ -69,7 +72,6 @@ def validate_auth_and_cohort(request: Request, require_cohort: bool = True):
 @router.get("/", response_class=HTMLResponse)
 async def root(request: Request):
     """Main application page with authentication and cohort checks"""
-    
     auth_result = validate_auth_and_cohort(request)
     
     if isinstance(auth_result, RedirectResponse):
@@ -212,6 +214,7 @@ async def view_exam_page(request: Request):
             "current_user": current_user,
             "current_cohort": current_cohort,
             "exam_info": exam_info,
+            "combos": get_all_combos(),
             "classes": get_classes(current_cohort.id)
         })
     except Exception as e:

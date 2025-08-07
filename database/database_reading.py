@@ -385,6 +385,9 @@ def read_exam_data_by_id(exam_id: int):
             )
             student_records_list.append(student_record)
             
+        # Sort student records by class_id and student_number
+        student_records_list.sort(key=lambda s: (s.class_id, s.student_number))
+            
         # Read statistic records for the exam
         cursor.execute(
             "SELECT id, exam_id, student_id, score_type_id, statistic_type_id, value FROM statistic_records WHERE exam_id = ?",

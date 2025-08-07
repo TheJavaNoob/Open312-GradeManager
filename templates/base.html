@@ -123,10 +123,11 @@
             margin: 0;
         }
         .form-row label {
-            min-width: 5em;
             text-align: right;
         }
-        .form-row input, select {
+        .form-row input[type="text"],
+        .form-row input[type="password"],
+        select {
             flex-grow: 1;
         }
         .form-row button {
@@ -267,7 +268,7 @@
     </main>
     
     <footer style="margin-top: 40px; padding: 20px; text-align: center; border-top: 1px solid #e0e0e0;">
-        <p>&copy; 2025 TheJavaNoob. 保留所有权利.</p>
+        <p>v1.0.0 &copy; 2025 TheJavaNoob. 保留所有权利.</p>
     </footer>
     <script>
         async function logout() {

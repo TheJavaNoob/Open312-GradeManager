@@ -1,19 +1,5 @@
-"""
-Instructions:
-- Implement admin_api.py according to admin.py
-- Define request models and use response models from auth_models.py
-- Add _api suffix to function names to avoid naming conflicts
-- Use auth.py for verification
-- Use auth_api.py for session id extraction and requirement
-- The service functions will raise different exceptions, handle them appropriately and set the correct HTTP status codes.
-- Do not remove these instructions.
-"""
-
-import re
-from urllib import response
 from fastapi import APIRouter, Depends, HTTPException, Header, Cookie
 from typing import List
-from dataclasses import dataclass
 from pydantic import BaseModel
 
 from models.auth_models import (

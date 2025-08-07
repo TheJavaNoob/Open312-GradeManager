@@ -29,6 +29,9 @@ Instruction:
         form input{
             margin-right: 3em;
         }
+        form label{
+            min-width: 5em;
+        }
 
         button{
             padding: 10px 40px;
@@ -78,7 +81,7 @@ Instruction:
         });
         const result = await response.json();
         if (response.ok) {
-            window.location.href = '';
+            window.location.href = './';
         } else {
             alert(`登录失败：${result.detail}` || '登录失败，请重试');
         }
