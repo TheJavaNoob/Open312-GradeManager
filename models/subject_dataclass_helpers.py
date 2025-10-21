@@ -177,6 +177,23 @@ def get_score_tag(exam_info:ExamInfo, score_type: ScoreType | str | None = None)
 
     return "original_score"
 
+def get_tag_value_dict():
+    ret = {}
+    # tag to StatisticType mapping
+    ret.update({
+        "original_score": StatisticType.ORIGINAL_SCORE,
+        "normalized_score": StatisticType.NORMALIZED_SCORE
+    })
+
+    # tag to ScoreType mapping (lowercased name)
+    for score_type in ScoreType:
+        ret.update({
+            score_type.name.lower(): score_type
+        })
+    
+    return ret
+
+# DataFrame-related functions
 def series_or_item(series):
     """
     Helper function to return the only item when the series has only one item.

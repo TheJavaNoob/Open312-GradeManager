@@ -776,7 +776,8 @@ function populateRadarChart(data, examIDs, ctx, statisticType) {
         };
     });
 
-    const minValue = Math.min(...datasets.flatMap(ds => ds.data.filter(v => v !== null && v !== undefined)));
+    const shouldBeginAtZero = document.getElementById('y-start-zero').checked;
+    const minValue = shouldBeginAtZero? 0 : Math.min(...datasets.flatMap(ds => ds.data.filter(v => v !== null && v !== undefined)));
 
     trendChart = new Chart(ctx, {
         type: 'radar',

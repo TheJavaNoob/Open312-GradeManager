@@ -317,7 +317,8 @@ def read_exam_data_by_id(exam_id: int):
     Read exam data by exam ID and return a DataFrame with student records and their scores.
     
     Returns:
-    - df: pd.DataFrame with columns: student_name, student_record_id, class_id, student_number, subject_combination, and each subject in subjects_included
+    - df: pd.DataFrame with columns: 
+    student_name, student_record_id, class_id, student_number, subject_combination, and each subject in subjects_included
     - exam_info: ExamInfo object with exam details
     - subjects_included: List of ScoreType objects representing subjects included in the exam
     """
@@ -415,6 +416,7 @@ def read_exam_data_by_id(exam_id: int):
         for student_record in student_records_list:   
             row_data = {
                 ("name", ""): student_record.name,
+                ("_student_record_id", ""): student_record.id,
                 ("class_id", ""): student_record.class_id,
                 ("student_number", ""): student_record.student_number,
                 ("subject_combination", ""): student_record.subject_combination,

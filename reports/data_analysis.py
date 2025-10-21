@@ -16,7 +16,10 @@ from models.subject_dataclass_helpers import (
 from reports.data_formatting import format_class_name, format_combo_string, format_subject_name, format_table_data
 from reports.sheet_generation import *
 
-def analyze_data(df, exam_info: ExamInfo, subsheets_included:list[SubsheetType]|None = None) -> dict:
+def analyze_data(df, 
+                 exam_info: ExamInfo, 
+                 subsheets_included:list[SubsheetType]|None = None,
+                 drop_internal_data = True) -> dict:
     """
     Side Effects:
         Modifies df to include:
@@ -37,7 +40,13 @@ def analyze_data(df, exam_info: ExamInfo, subsheets_included:list[SubsheetType]|
     - df_segmented: DataFrame with segmented class statistics
     - df_subsheets: (str, DataFrame) with translated subsheet name and subsheet data
     """
-
+    
+    # Drop columns where first level starts with "_"
+    if drop_internal_data:
+        for col in df.columns:
+            if isinstance(col, tuple) and col[0].startswith("_"):
+                df.drop(columns=[col], inplace=True)
+    
     if not exam_info.do_use_original_scores and exam_info.has_subject_selection:
         populate_normalized_scores(df, exam_info)
         
@@ -316,7 +325,7 @@ def make_column_key(column_index):
     is_subject = not column_index[1] == ""
     
     key1 = 0
-    metadata_order = ["student_number", "name", "class_id", "subject_combination"]
+    metadata_order = ["student_number", "_student_record_id", "name", "class_id", "subject_combination"]
     score_type_order = [score_type.name.lower() for score_type in ScoreType if score_type.value < ScoreType.ENGLISH_SPEAKING.value]
     
     # insert "english_speaking" after "english"

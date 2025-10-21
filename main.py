@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 import logging
 import os
+import traceback
 from contextlib import asynccontextmanager
 
 
@@ -91,6 +92,7 @@ async def http_exception_handler(request: Request, exc: HTTPException):
             "error_message": exc.detail
         })
     else:
+        print(traceback.format_exc())
         return JSONResponse(
             status_code=exc.status_code,
             content={"detail": exc.detail, "status_code": exc.status_code}
@@ -105,6 +107,7 @@ async def general_exception_handler(request: Request, exc: Exception):
             "error_message": str(exc)
         })
     else:
+        print(traceback.format_exc())
         return JSONResponse(
             status_code=500,
             content={"detail": "服务器内部错误，请尝试刷新", "status_code": 500}

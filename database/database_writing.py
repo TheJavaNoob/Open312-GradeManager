@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import List
 from models.auth_models import SessionData, UserData
-from models.grades_models import Person, StudentRecord, ScoreType, Combo, GradeRecord, StatisticRecord
+from models.grades_models import Person, StatisticType, StudentRecord, ScoreType, Combo, GradeRecord, StatisticRecord
 from models.exams_models import ExamInfo
 
 from database.database_conn import _get_cohort_db_connection, _get_users_db_connection
@@ -360,6 +360,37 @@ def debug_erase_everything():
         cursor.execute("DELETE FROM persons")
         cursor.execute("DELETE FROM classes")
         cursor.execute("DELETE FROM sqlite_sequence")  # Reset auto-increment IDs
+        conn.commit()
+        
+    except Exception as e:
+        conn.rollback()
+        raise e
+    finally:
+        cursor.close()
+        
+def write_or_overwrite_exam_data(exam_id:int, student_record_id:int, score_type_id: int, statistic_type_id: int, value: float) -> None:
+    conn = _get_cohort_db_connection()
+    cursor = conn.cursor()
+    
+    try:
+        if statistic_type_id == StatisticType.ORIGINAL_SCORE:
+            # For original scores, we update the grade_records table
+            cursor.execute(
+                """
+                INSERT OR REPLACE INTO grade_records (exam_id, student_record_id, subject_id, score)
+                VALUES (?, ?, ?, ?)
+                """,
+                (exam_id, student_record_id, score_type_id, value)
+            )
+        else:
+            # For other statistic types, we update the statistic_records table
+            cursor.execute(
+                """
+                INSERT OR REPLACE INTO statistic_records (exam_id, student_id, score_type_id, statistic_type_id, value)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (exam_id, student_record_id, score_type_id, statistic_type_id, value)
+            )
         conn.commit()
         
     except Exception as e:

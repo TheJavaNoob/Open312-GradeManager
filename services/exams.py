@@ -13,10 +13,10 @@ from database.database_reading import (
     read_exam_info_by_id,
     read_score_types_by_exam_id,
 )
-from database.database_writing import erase_exam_by_id
-from models.exams_models import ExamInfo, GetExamDataResponse, SubsheetType, UploadExamResponse
+from database.database_writing import erase_exam_by_id, write_or_overwrite_exam_data
+from models.exams_models import ExamDataUpdate, ExamInfo, GetExamDataResponse, SubsheetType, UploadExamResponse
 from models.grades_models import Combo, ScoreType
-from models.subject_dataclass_helpers import get_subjects_from_total, infer_totals_included
+from models.subject_dataclass_helpers import get_subjects_from_total, get_tag_value_dict, infer_totals_included
 from reports.data_analysis import analyze_data
 from reports.data_formatting import (
     format_combo_string,
@@ -115,19 +115,24 @@ def get_exam_data_table(cohort_id: str, exam_id: int, do_use_original_scores: bo
     with open_db(cohort_id):
         df, exam_info = read_exam_data_by_id(exam_id)
         
-        df = analyze_data(df, exam_info)["main"]
+        df = analyze_data(df, exam_info, drop_internal_data=False)["main"]
 
-        df_json, columns = convert_exam_data_to_json(df)
+        df_json, columns = convert_exam_data_to_table(df)
         return GetExamDataResponse(
             exam_info=exam_info.model_dump_json(),
             data=df_json,
             columns=columns
         )
 
-def convert_exam_data_to_json(df):
+def convert_exam_data_to_table(df):
     translation_dict = get_translation_dict()
     columns_dict = {}
+    # Initialize column structure
     for top, sub in df.columns:
+        if top.startswith("_"):
+            # Hidden column for internal use
+            continue
+        
         if sub == "":
             # Top-level column directly
             columns_dict.setdefault("", []).append({
@@ -139,7 +144,7 @@ def convert_exam_data_to_json(df):
             # Nested column under top
             columns_dict.setdefault(top, []).append({
                 "title": translation_dict.get(sub, sub),
-                "field": f"{top}_{sub}",
+                "field": f"{top}:{sub}",
                 "width": 80 if ("score" in sub or "rank" in sub) else 95
             })
     
@@ -160,9 +165,8 @@ def convert_exam_data_to_json(df):
     pinyin_dict = get_pinyin_translation_dict()
     load_single_dict({ord(k): v[0] for k, v in pinyin_dict.items()})
     df[("pinyin", "")] = df[("name", "")].apply(lambda x: "".join(lazy_pinyin(x, style=Style.NORMAL)) if isinstance(x, str) else "")
-
     
-    df.columns = [f"{col[0]}_{col[1]}" if col[1] else col[0] for col in df.columns]
+    df.columns = [f"{col[0]}:{col[1]}" if col[1] else col[0] for col in df.columns]
 
     return df.to_json(orient="records", force_ascii=False), json.dumps(tabulator_columns, ensure_ascii=False)
 
@@ -178,7 +182,7 @@ def export_exam_data_to_excel(cohort_id: str,
         
         exam_info.do_use_original_scores = do_use_original_scores
         
-        df_dict = analyze_data(df, exam_info, subsheets_included)
+        df_dict = analyze_data(df, exam_info, subsheets_included, drop_internal_data=False)
         
         wb = assemble_exam_workbook(df_dict, read_cohort_name_by_id(cohort_id), exam_info)
         
@@ -198,3 +202,31 @@ def get_all_combos():
                 "id": combo.value,
                 "name": format_combo_string(combo)
             }
+
+def edit_exam_data(cohort_id: str, exam_id: int, updated_records: List[ExamDataUpdate]) -> None:
+    """
+    updated_records: {
+        "student_record_id": int,
+        "field": str,  # e.g., "math:original_score"
+        "new_value": float
+    }
+    """
+    with open_db(cohort_id):
+        for record in updated_records:
+            student_record_id = record.student_record_id
+            field = record.field
+            new_value = record.new_value
+
+            tag_val_dict = get_tag_value_dict()
+            statistic_type, score_type = field.split(":")
+            
+            statistic_type_id = tag_val_dict.get(statistic_type, None)
+            score_type_id = tag_val_dict.get(score_type, None)
+            
+            if statistic_type_id is None or score_type_id is None:
+                raise ValueError(f"无法识别修改字段: {field}")
+            print(f"Updating student_record_id={student_record_id}, score_type_id={score_type_id}, statistic_type_id={statistic_type_id} to new_value={new_value}")
+            
+            # write_or_overwrite_exam_data(
+            #     exam_id, student_record_id, score_type_id, statistic_type_id, new_value
+            # )

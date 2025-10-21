@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse
-from typing import List
+from typing import List, Union
 from pydantic import BaseModel
 import os
 from pathlib import Path
@@ -8,8 +8,8 @@ from pathlib import Path
 from api.auth_api import require_cohort, require_session
 from models.grades_models import ScoreType, StatisticType
 from services.auth import get_user_by_session_id
-from services.exams import get_all_exam_info, get_exam_data_table, get_exam_info_by_id, upload_exam, delete_exam_by_id, export_exam_data_to_excel
-from models.exams_models import ExamInfo, GetExamDataResponse, UploadExamResponse, SubsheetType
+from services.exams import edit_exam_data, get_all_exam_info, get_exam_data_table, get_exam_info_by_id, upload_exam, delete_exam_by_id, export_exam_data_to_excel
+from models.exams_models import ExamDataUpdate, ExamInfo, GetExamDataResponse, UploadExamResponse, SubsheetType
 from services.trends import get_radar_data, get_trends_data
 
 router = APIRouter(prefix="/exams", tags=["Exams"])
@@ -168,4 +168,22 @@ def get_trends_data_api(request: GetTrendDataRequest,
     except Exception as e:
         import traceback
         traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
+
+class EditExamDataRequest(BaseModel):
+    exam_id: int
+    updates: List[ExamDataUpdate]
+    
+@router.post("/edit_exam_data/{exam_id}")
+def edit_exam_data_api(request: EditExamDataRequest, 
+                        session_id: str = Depends(require_session), 
+                        cohort_id: str = Depends(require_cohort)):
+    try:
+        edit_exam_data(cohort_id, request.exam_id, request.updates)
+        
+        return {"message": "成绩更新成功"}
+    
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

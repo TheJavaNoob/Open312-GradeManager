@@ -72,6 +72,8 @@
         <input type="text" id="student-filter" placeholder="搜索姓名或学号..." oninput="filterByNameNumber(this.value)">
 
         <div style="flex-grow: 1;"></div>
+
+        <button id="save-edits-btn" class="create-btn" onclick="saveEdits()" style="display:none">保存修改</button>
     </div>
     <table id="exam-table"></table>
 </div>
@@ -101,6 +103,60 @@
             table.setFilter("class_id", "=", classId);
         } else {
             table.clearFilter();
+        }
+    }
+    var updatedRecords = [];
+    /*
+    [{
+        student_record_id: int,
+        field: str,
+        new_value: float
+    }]
+    */
+    function didEditData(studentRecordID, field, newValue) {
+        const field1 = field.split(":")[0];
+        const field2 = field.split(":")[1] || "";
+        // This is a hidden field for internal use
+        updatedRecords.push({
+            student_record_id: studentRecordID,
+            field: field1 + (field2 ? ":" + field2 : ""),
+            new_value: newValue
+        });
+    }
+    async function saveEdits() {
+        if (updatedRecords.length === 0) {
+            // Hide self
+            document.getElementById("save-edits-btn").style.display = "none";
+            return; // No edits to save
+        }
+        const examId = new URLSearchParams(window.location.search).get('id');
+        if (!examId) {
+            alert('更新数据失败，无法识别考试ID');
+            return;
+        }
+        try {
+            const response = await fetch(`api/exams/edit_exam_data/${examId}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    exam_id: examId,
+                    updates: updatedRecords
+                })
+            });
+            if (!response.ok) {
+                const errorData = await response.json();
+                alert("保存修改失败" + errorData.detail)
+            }
+            // Clear the updates array on success
+            updatedRecords = [];
+            alert('修改已保存');
+            // Reload page to reflect saved changes
+            //location.reload();
+        } catch (error) {
+            console.error('保存修改失败:', error);
+            alert('保存修改失败');
         }
     }
     function filterByCombo(comboId){
@@ -137,7 +193,11 @@
                                 const rowData = cell.getRow().getData();
                                 const field = cell.getField();
                                 const newValue = cell.getValue();
-                                didEditScore(rowData.id, field, newValue);
+                                console.log(rowData);
+                                didEditData(rowData._student_record_id, field, newValue);
+                                cell.getElement().style.backgroundColor = "#fff3b0";
+                                // Show save button
+                                document.getElementById("save-edits-btn").style.display = "block";
                             };
                         }
                     });
@@ -173,11 +233,12 @@
     function nanBottomSorter(a, b, aRow, bRow, column, dir, sorterParams){
         // Convert to numbers (if not already)
         if (dir === "asc") {
-            if (a === null) a = 100;
-            if (b === null) b = 100;
+            // Ascending, null values should be large to sort to the bottom
+            if (a === null) a = 1000;
+            if (b === null) b = 1000;
         } else {
-            if (a === null) a = -100;
-            if (b === null) b = -100;
+            if (a === null) a = -1000;
+            if (b === null) b = -1000;
         }
 
         return (dir === "asc" ? 1 : -1) * (a - b);

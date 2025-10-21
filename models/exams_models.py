@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import Optional, Union
 from pydantic import BaseModel, Field
 
 from models.grades_models import ScoreType
@@ -48,6 +48,12 @@ class SubsheetType(BaseModel):
     subsheet_type: str  # "grade_totals_rank", "grade_subjects_rank", "class_ranks"
     class_id: Optional[int] = None  # 班级ID，仅在"grade_rank"和"class_rank"类型中使用
     cutoff: Optional[int] = None
+
+# Request Models
+class ExamDataUpdate(BaseModel):
+    student_record_id: int
+    field: str
+    new_value: Union[float, int]
 
 # Response Models
 class UploadExamResponse(BaseModel):
