@@ -1,6 +1,5 @@
 import json
 from pathlib import Path
-from turtle import st
 from numpy import average
 import pandas as pd
 

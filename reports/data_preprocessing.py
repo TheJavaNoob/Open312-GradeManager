@@ -270,6 +270,8 @@ def parse_subject_combo(df_raw, df):
     return has_subject_selection
             
 def parse_combo_string(combo_str: str) -> Combo:
+    if not combo_str:
+        return Combo.NONE
     combo_str = combo_str.replace("史", "历")
     combo_map = get_subject_abbr_lookup_dict()
     combo_value = 0

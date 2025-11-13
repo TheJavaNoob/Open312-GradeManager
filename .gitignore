@@ -3,5 +3,6 @@ __pycache__
 data/**
 uploads/**
 excel-templates
-temp_data
+test_data
 exports/**
+**/**/.DS_Store

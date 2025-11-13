@@ -9,28 +9,25 @@ Instructions:
 - Leave space for other database initialization code that may be added later.
 - Do not remove these instructions.
 """
-
 import sqlite3
+import pathlib
 import os
 import uuid
 from datetime import datetime
 from models.auth_models import UserRole
 from services.auth import hash_password
 
+DATA_PATH = os.getenv("OPEN312_DATA_DIR", "data/")
+COHORTS_DATA_DIR = os.path.join(DATA_PATH, "cohorts")
 
 def init_users_database():
     """Initialize the users database with required tables and default admin user."""
-    
+
     # Ensure data directory exists
-    data_dir = "data"
-    if not os.path.exists(data_dir):
-        os.makedirs(data_dir)
+    if not os.path.exists(DATA_PATH):
+        os.makedirs(DATA_PATH)
     
-    db_path = os.path.join(data_dir, "users.sqlite")
-    
-    # Only create if database doesn't exist
-    if os.path.exists(db_path):
-        return
+    db_path = os.path.join(DATA_PATH, "users.sqlite")
     
     # Create database connection
     conn = sqlite3.connect(db_path)
@@ -39,7 +36,7 @@ def init_users_database():
     try:
         # Create users table based on UserData dataclass
         cursor.execute("""
-            CREATE TABLE users (
+            CREATE TABLE IF NOT EXISTS users (
                 uuid TEXT PRIMARY KEY,
                 username TEXT UNIQUE NOT NULL,
                 password_hash TEXT NOT NULL,
@@ -51,7 +48,7 @@ def init_users_database():
         
         # Create sessions table based on SessionData dataclass
         cursor.execute("""
-            CREATE TABLE sessions (
+            CREATE TABLE IF NOT EXISTS sessions (
                 session_id TEXT PRIMARY KEY,
                 user_uuid TEXT NOT NULL,
                 username TEXT NOT NULL,
@@ -63,7 +60,13 @@ def init_users_database():
             )
         """)
         
-        # Create default admin user
+        # Create default admin user if table is empty
+        cursor.execute("SELECT COUNT(*) FROM users")
+        user_count = cursor.fetchone()[0]
+        if user_count != 0:
+            conn.commit()
+            return  # Users already exist, skip admin creation
+        
         admin_uuid = str(uuid.uuid4())
         # Generate a unique salt for the admin user
         password_salt = str(uuid.uuid4())
@@ -92,12 +95,10 @@ If the OPEN312_DATA_PATH/cohorts/<cohort_id>.sqlite does not exist, this functio
 def init_cohort_database(cohort_id:str, cohort_name: str):
     """Initialize the cohort database with required tables."""
     
-    DATA_PATH = os.getenv("OPEN312_DATA_DIR", "data/")
-    data_dir = os.path.join(DATA_PATH, "cohorts")
-    if not os.path.exists(data_dir):
-        os.makedirs(data_dir)
+    if not os.path.exists(COHORTS_DATA_DIR):
+        os.makedirs(COHORTS_DATA_DIR)
     
-    db_path = os.path.join(data_dir, f"{cohort_id}.sqlite")
+    db_path = os.path.join(COHORTS_DATA_DIR, f"{cohort_id}.sqlite")
     
     # Only create if database doesn't exist
     if os.path.exists(db_path):

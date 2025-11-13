@@ -1,11 +1,15 @@
 import os
+from pathlib import Path
 import sqlite3
 import time
 _main_conn = None
 
+DATA_DIR = os.getenv("OPEN312_DATA_DIR", "data/")
+COHORTS_DATA_DIR = Path(DATA_DIR) / "cohorts"
+
 def _get_users_db_connection():
     """Get database connection to users.sqlite"""
-    db_path = os.path.join("data", "users.sqlite")
+    db_path = Path(DATA_DIR) / "users.sqlite"
     return sqlite3.connect(db_path)
 
 def _get_cohort_db_connection():
@@ -31,7 +35,7 @@ class DatabaseConnection:
             timeout -= 100
             time.sleep(0.1)
 
-        db_path = os.path.join("data", "cohorts", f"{self.cohort_id}.sqlite")
+        db_path = COHORTS_DATA_DIR / f"{self.cohort_id}.sqlite"
         self.conn = sqlite3.connect(db_path)
         _main_conn = self.conn
         return self.conn
