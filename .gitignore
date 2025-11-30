@@ -1,6 +1,7 @@
 **/__pycache__
 __pycache__
 data/**
+data
 uploads/**
 excel-templates
 test_data

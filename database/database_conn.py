@@ -1,15 +1,12 @@
-import os
-from pathlib import Path
 import sqlite3
 import time
 _main_conn = None
 
-DATA_DIR = os.getenv("OPEN312_DATA_DIR", "data/")
-COHORTS_DATA_DIR = Path(DATA_DIR) / "cohorts"
+from services.directories import DATA_DIR, COHORTS_DATA_DIR
 
 def _get_users_db_connection():
     """Get database connection to users.sqlite"""
-    db_path = Path(DATA_DIR) / "users.sqlite"
+    db_path = DATA_DIR / "users.sqlite"
     return sqlite3.connect(db_path)
 
 def _get_cohort_db_connection():

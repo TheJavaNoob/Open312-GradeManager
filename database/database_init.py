@@ -16,18 +16,16 @@ import uuid
 from datetime import datetime
 from models.auth_models import UserRole
 from services.auth import hash_password
-
-DATA_PATH = os.getenv("OPEN312_DATA_DIR", "data/")
-COHORTS_DATA_DIR = os.path.join(DATA_PATH, "cohorts")
+from services.directories import DATA_DIR, COHORTS_DATA_DIR
 
 def init_users_database():
     """Initialize the users database with required tables and default admin user."""
 
     # Ensure data directory exists
-    if not os.path.exists(DATA_PATH):
-        os.makedirs(DATA_PATH)
+    if not DATA_DIR.exists():
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
     
-    db_path = os.path.join(DATA_PATH, "users.sqlite")
+    db_path = DATA_DIR / "users.sqlite"
     
     # Create database connection
     conn = sqlite3.connect(db_path)
@@ -96,12 +94,12 @@ def init_cohort_database(cohort_id:str, cohort_name: str):
     """Initialize the cohort database with required tables."""
     
     if not os.path.exists(COHORTS_DATA_DIR):
-        os.makedirs(COHORTS_DATA_DIR)
+        COHORTS_DATA_DIR.mkdir(parents=True, exist_ok=True)
     
-    db_path = os.path.join(COHORTS_DATA_DIR, f"{cohort_id}.sqlite")
+    db_path = COHORTS_DATA_DIR / f"{cohort_id}.sqlite"
     
     # Only create if database doesn't exist
-    if os.path.exists(db_path):
+    if db_path.exists():
         return
     
     # Create database connection

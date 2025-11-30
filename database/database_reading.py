@@ -21,9 +21,7 @@ from models.exams_models import ExamInfo
 from models.subject_dataclass_helpers import tocol
 
 from database.database_conn import _get_users_db_connection, _get_cohort_db_connection
-
-DATA_PATH = os.getenv("OPEN312_DATA_DIR", "data/")
-COHORTS_DATA_DIR = os.path.join(DATA_PATH, "cohorts")
+from services.directories import COHORTS_DATA_DIR
 
 def read_all_user_data() -> List[UserData]:
     """
@@ -135,9 +133,9 @@ def read_cohort_name_by_id(cohort_id: str) -> Optional[str]:
     Returns:
         Optional[str]: The name of the cohort if found, None otherwise
     """
-    db_path = 
-    
-    if not os.path.exists(db_path):
+    db_path = COHORTS_DATA_DIR / f"{cohort_id}.sqlite"
+
+    if not db_path.exists():
         raise FileNotFoundError(f"届次 '{cohort_id}' 不存在")
         return None
     

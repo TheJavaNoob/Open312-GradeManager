@@ -17,9 +17,7 @@ from typing import List
 from models.cohort_models import Cohort
 from database.database_init import init_cohort_database
 from database.database_reading import read_cohort_name_by_id
-
-DATA_DIR = os.getenv("OPEN312_DATA_DIR", "data/")
-COHORTS_DATA_DIR = Path(DATA_DIR) / "cohorts"
+from services.directories import DATA_DIR, COHORTS_DATA_DIR
 
 def add_cohort_database(cohort_id: str, cohort_name: str) -> None:
     # Ensure the cohorts directory exists

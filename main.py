@@ -13,6 +13,7 @@ from contextlib import asynccontextmanager
 # Import services
 from services.auth import init_sessions
 from database.database_init import init_users_database
+from services.directories import *
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -25,10 +26,7 @@ async def lifespan(app: FastAPI):
     logger.info("Starting Open312 application...")
     
     # Create necessary directories
-    os.makedirs("uploads", exist_ok=True)
-    os.makedirs("exports", exist_ok=True)
-    DATA_PATH = os.getenv("OPEN312_DATA_DIR", "data/")
-    os.makedirs(os.path.join(DATA_PATH, "cohorts"), exist_ok=True)
+    init_directories()
 
     # Initialize database if needed
     init_users_database()
