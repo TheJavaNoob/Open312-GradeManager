@@ -25,7 +25,10 @@ def test_infers_combinations_when_six_subjects_are_the_clear_majority():
     assert has_subject_selection is True
     assert all(df.iloc[:8][("subject_combination", "")] == Combo.FKB)
     assert df.iloc[8][("subject_combination", "")] == Combo.NONE
-    assert any("不等于六科" in warning and "学生9（5科）" in warning for warning in warnings)
+    assert warnings == [
+        "以下记录的有效文化科目数不等于六科，无法推断选科组合，请核对："
+        "第9行 学生9（5科）、第10行 学生10（4科）"
+    ]
 
 
 def test_does_not_infer_when_six_subjects_are_not_the_clear_majority():
@@ -47,7 +50,32 @@ def test_six_scores_with_an_invalid_elective_pattern_are_warned():
 
     assert has_subject_selection is True
     assert df.iloc[9][("subject_combination", "")] == Combo.NONE
-    assert any("无法从现有成绩推断" in warning and "学生10" in warning for warning in warnings)
+    assert len(warnings) == 1
+    assert "学生10（6科）" in warnings[0]
+
+
+def test_infers_only_missing_values_when_combination_column_exists():
+    df_raw = make_exam_dataframe([6] * 3)
+    df_raw["选科组合"] = ["物化生", 0, "物化生"]
+
+    df, _, has_subject_selection, _, _, _, warnings = parse_headers(df_raw)
+
+    assert has_subject_selection is True
+    assert all(df[("subject_combination", "")] == Combo.FKB)
+    assert warnings == []
+
+
+def test_warns_once_when_missing_combination_cannot_be_inferred():
+    df_raw = make_exam_dataframe([6, 5, 6])
+    df_raw["选科组合"] = ["物化生", None, "物化生"]
+
+    df, _, has_subject_selection, _, _, _, warnings = parse_headers(df_raw)
+
+    assert has_subject_selection is True
+    assert df.iloc[1][("subject_combination", "")] == Combo.NONE
+    assert warnings == [
+        "以下记录的有效文化科目数不等于六科，无法推断选科组合，请核对：第2行 学生2（5科）"
+    ]
 
 
 def test_generic_total_rank_is_treated_as_total6_after_inference():

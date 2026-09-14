@@ -70,40 +70,56 @@ def parse_headers(df_raw):
     
     grade_level, classes_included = parse_student_number(df_raw, df, "gccss")
     
-    has_subject_selection = parse_subject_combo(df_raw, df)
+    has_subject_selection_column = parse_subject_combo(df_raw, df)
             
-    subjects_included, cols_to_read = parse_subjects_and_statistics(df_raw, df, has_subject_selection, grade_level)
+    subjects_included, cols_to_read = parse_subjects_and_statistics(
+        df_raw,
+        df,
+        has_subject_selection_column,
+        grade_level,
+    )
 
-    import_warnings = []
-    if not has_subject_selection:
-        has_subject_selection, import_warnings = infer_subject_combinations(
-            df,
-            grade_level,
-            subjects_included,
-        )
-        if has_subject_selection:
-            # 未注明科目数的“总分排名”此前会按九科解析，推断选科后应视为六科排名。
-            total9_name = tocol(ScoreType.TOTAL9)
-            total6_name = tocol(ScoreType.TOTAL6)
-            df.columns = pd.MultiIndex.from_tuples([
-                (total6_name, statistic) if score_type == total9_name else (score_type, statistic)
-                for score_type, statistic in df.columns
-            ])
-            cols_to_read = [
-                (ScoreType.TOTAL6, statistic) if score_type == ScoreType.TOTAL9 else (score_type, statistic)
-                for score_type, statistic in cols_to_read
-            ]
+    has_subject_selection, import_warnings = infer_subject_combinations(
+        df,
+        grade_level,
+        subjects_included,
+        has_subject_selection_column,
+    )
+    if has_subject_selection and not has_subject_selection_column:
+        # 未注明科目数的“总分排名”此前会按九科解析，推断选科后应视为六科排名。
+        total9_name = tocol(ScoreType.TOTAL9)
+        total6_name = tocol(ScoreType.TOTAL6)
+        df.columns = pd.MultiIndex.from_tuples([
+            (total6_name, statistic) if score_type == total9_name else (score_type, statistic)
+            for score_type, statistic in df.columns
+        ])
+        cols_to_read = [
+            (ScoreType.TOTAL6, statistic) if score_type == ScoreType.TOTAL9 else (score_type, statistic)
+            for score_type, statistic in cols_to_read
+        ]
     
     return df, grade_level, has_subject_selection, subjects_included, classes_included, cols_to_read, import_warnings
 
 
-def infer_subject_combinations(df: pd.DataFrame, grade_level: int, subjects_included: set[ScoreType]):
-    """在没有选科组合列时，根据九科成绩的非空情况识别并推断六科选科。"""
+def infer_subject_combinations(
+    df: pd.DataFrame,
+    grade_level: int,
+    subjects_included: set[ScoreType],
+    has_subject_selection_column: bool,
+):
+    """根据非空成绩推断整张表或组合字段缺失行的六科选科。"""
     academic_subjects = set(range(ScoreType.CHINESE, ScoreType.GEOGRAPHY + 1))
     included_academic_subjects = {int(subject) for subject in subjects_included if subject <= ScoreType.GEOGRAPHY}
 
-    # 只有高中九科成绩列齐全时，空值才能可靠地表示“未选该科”。
-    if grade_level < 4 or included_academic_subjects != academic_subjects or df.empty:
+    if grade_level < 4 or df.empty:
+        return has_subject_selection_column, []
+
+    if has_subject_selection_column:
+        missing_combo_mask = df[("subject_combination", "")] == Combo.NONE
+        if not missing_combo_mask.any():
+            return True, []
+    elif included_academic_subjects != academic_subjects:
+        # 整列组合缺失时，只有九科成绩列齐全才能把空值可靠地视为“未选该科”。
         return False, []
 
     score_presence_by_row = {}
@@ -123,12 +139,16 @@ def infer_subject_combinations(df: pd.DataFrame, grade_level: int, subjects_incl
 
     six_subject_count = sum(count == 6 for count in subject_counts)
     six_subject_ratio = six_subject_count / len(subject_counts)
-    if six_subject_ratio < SIX_SUBJECT_INFERENCE_THRESHOLD:
+    if not has_subject_selection_column and six_subject_ratio < SIX_SUBJECT_INFERENCE_THRESHOLD:
         return False, []
 
-    df[("subject_combination", "")] = int(Combo.NONE)
-    invalid_pattern_records = []
-    unreasonable_count_records = []
+    if not has_subject_selection_column:
+        df[("subject_combination", "")] = int(Combo.NONE)
+        target_row_indexes = set(df.index)
+    else:
+        target_row_indexes = set(df.index[missing_combo_mask])
+
+    unresolved_records = []
     elective_subjects = {
         ScoreType.PHYSICS,
         ScoreType.HISTORY,
@@ -139,29 +159,27 @@ def infer_subject_combinations(df: pd.DataFrame, grade_level: int, subjects_incl
     }
 
     for position, (row_index, present_subjects) in enumerate(score_presence_by_row.items(), start=1):
-        count = len(present_subjects)
-        if count != 6:
-            unreasonable_count_records.append(f"第{position}行 {df.at[row_index, ('name', '')]}（{count}科）")
+        if row_index not in target_row_indexes:
+            continue
 
-        combo_value = to_combo_id([subject.value for subject in present_subjects.intersection(elective_subjects)])
-        try:
-            combo = Combo(combo_value)
-        except ValueError:
-            combo = Combo.NONE
-            invalid_pattern_records.append(f"第{position}行 {df.at[row_index, ('name', '')]}")
+        count = len(present_subjects)
+        combo = Combo.NONE
+        if count == 6:
+            combo_value = to_combo_id([subject.value for subject in present_subjects.intersection(elective_subjects)])
+            try:
+                combo = Combo(combo_value)
+            except ValueError:
+                pass
+
+        if combo == Combo.NONE:
+            unresolved_records.append(f"第{position}行 {df.at[row_index, ('name', '')]}（{count}科）")
         df.at[row_index, ("subject_combination", "")] = int(combo)
 
     df[("subject_combination", "")] = df[("subject_combination", "")].astype("int64")
-    warnings = [
-        f"未提供选科组合列；检测到{six_subject_count}/{len(subject_counts)}名学生为六科成绩，已根据非空成绩自动推断选科组合。"
-    ]
-    if unreasonable_count_records:
+    warnings = []
+    if unresolved_records:
         warnings.append(
-            "以下记录的有效文化科目数不等于六科，请核对：" + "、".join(unreasonable_count_records)
-        )
-    if invalid_pattern_records:
-        warnings.append(
-            "以下记录无法从现有成绩推断出有效选科组合，将按未知组合导入：" + "、".join(invalid_pattern_records)
+            "以下记录的有效文化科目数不等于六科，无法推断选科组合，请核对：" + "、".join(unresolved_records)
         )
 
     return True, warnings
@@ -351,9 +369,16 @@ def parse_subject_combo(df_raw, df):
     else:
         has_subject_selection = True
         for i, combo in enumerate(combo_col):
-            if isinstance(combo, str):
+            is_blank_combo = (
+                pd.isna(combo)
+                or combo == 0
+                or (isinstance(combo, str) and combo.strip() in {"", "0"})
+            )
+            if is_blank_combo:
+                df.loc[i, ("subject_combination", "")] = Combo.NONE
+            elif isinstance(combo, str):
                 try:
-                    df.loc[i, ("subject_combination", "")] = parse_combo_string(combo)
+                    df.loc[i, ("subject_combination", "")] = parse_combo_string(combo.strip())
                 except ValueError as e:
                     raise ValueError(f"[第{i+1}行] {str(e)}")
             else:
