@@ -291,6 +291,9 @@ def make_rank_key(row):
     math = row[("math", "original_score")]
     english = row[("english", "original_score")]
     subject_selection = row[("subject_combination", "")]
+    if subject_selection == Combo.NONE:
+        # 自动推断失败的异常记录不参与六科总分排名。
+        return (float("-inf"),) * 7
     if subject_selection & (1 << ScoreType.PHYSICS.value):
         primary_subject = row[("physics", "original_score")]
     else:

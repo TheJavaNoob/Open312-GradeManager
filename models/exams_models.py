@@ -64,6 +64,7 @@ class UploadExamResponse(BaseModel):
     """
     exam_id: int
     message: str
+    warnings: list[str] = Field(default_factory=list)
 
 class GetExamDataResponse(BaseModel):
     """

@@ -74,6 +74,16 @@ h2{
     padding: 10px;
     border-radius: 4px;
 }
+
+.warning-area {
+    background-color: #fff3cd;
+    color: #664d03;
+    font-size: 14px;
+    margin-top: 10px;
+    padding: 10px;
+    border-radius: 4px;
+    white-space: pre-line;
+}
 </style>
 {% endblock %}
 
@@ -129,17 +139,20 @@ async function uploadExamFile(formData) {
     });
     const data = await response.json();
     if (response.ok) {
-        alert("考试添加成功！");
+        alert(data.warnings?.length ? "考试添加成功，但有数据需要核对。" : "考试添加成功！");
         const fileInfo = document.getElementById('file-info');
         fileInfo.style.display = 'block';
         fileInfo.classList.remove('error-area');
-        fileInfo.classList.add('file-info');
-        fileInfo.textContent = data.message || "考试文件上传成功！";
+        fileInfo.classList.toggle('warning-area', Boolean(data.warnings?.length));
+        fileInfo.classList.toggle('file-info', !data.warnings?.length);
+        const warningText = data.warnings?.length ? `\n\n警告：\n${data.warnings.join('\n')}` : '';
+        fileInfo.textContent = (data.message || "考试文件上传成功！") + warningText;
     } else {
         if (response.status === 400) {
             const fileInfo = document.getElementById('file-info');
             fileInfo.style.display = 'block';
             fileInfo.classList.remove('file-info');
+            fileInfo.classList.remove('warning-area');
             fileInfo.classList.add('error-area');
             fileInfo.textContent = `输入数据错误：${data.detail || "输入数据有错误，请检查"}`;
             alert("输入数据有错误，请检查");

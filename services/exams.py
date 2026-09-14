@@ -96,7 +96,7 @@ def upload_exam(cohort_id: str, file: UploadFile, exam_name: str, exam_date: str
     df_raw = read_excel_file(file_path)
     
     with open_db(cohort_id):
-        exam_id, subjects_included, updated_record_count = preprocess_and_save_data(df_raw, exam_name, exam_date, creator)
+        exam_id, subjects_included, updated_record_count, import_warnings = preprocess_and_save_data(df_raw, exam_name, exam_date, creator)
 
         response_str = f"考试数据上传成功：\n"
         response_str += f"发现科目：{'、 '.join([format_subject_name(subject) for subject in subjects_included])}，"
@@ -104,7 +104,8 @@ def upload_exam(cohort_id: str, file: UploadFile, exam_name: str, exam_date: str
         
         return UploadExamResponse(
             exam_id=exam_id,
-            message=response_str
+            message=response_str,
+            warnings=import_warnings,
         )
 
 def delete_exam_by_id(cohort_id: str, exam_id: int) -> None:
