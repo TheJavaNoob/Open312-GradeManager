@@ -30,6 +30,7 @@ from database.database_conn import open_db
 from reports.data_preprocessing import preprocess_and_save_data
 from reports.excel_reading import read_excel_file
 from reports.excel_writing import assemble_exam_workbook
+from services.directories import EXPORTS_DIR, UPLOADS_DIR
 from services.students import get_pinyin_translation_dict
 
 def get_all_exam_info(cohort_id:str, sorted: bool=True) -> List[ExamInfo]:
@@ -86,15 +87,12 @@ def upload_exam(cohort_id: str, file: UploadFile, exam_name: str, exam_date: str
     if not exam_name.strip():
         exam_name = os.path.splitext(file.filename)[0]
     
-    uploads_dir = "uploads"
-    os.makedirs(uploads_dir, exist_ok=True)
-    
     filename = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{file.filename}"
-    file_path = os.path.join(uploads_dir, filename)
-    with open(file_path, "wb") as buffer:
+    file_path = UPLOADS_DIR / filename
+    with file_path.open("wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
     
-    df_raw = read_excel_file(file_path)
+    df_raw = read_excel_file(str(file_path))
     
     with open_db(cohort_id):
         exam_id, subjects_included, updated_record_count, import_warnings = preprocess_and_save_data(df_raw, exam_name, exam_date, creator)
@@ -217,13 +215,13 @@ def export_exam_data_to_excel(cohort_id: str,
         wb = assemble_exam_workbook(df_dict, read_cohort_name_by_id(cohort_id), exam_info)
         
         # Convert to Excel
-        file_path = f"exports/{exam_info.name}.xlsx"
-        if os.path.exists(file_path):
-            os.remove(file_path)
+        file_path = EXPORTS_DIR / f"{exam_info.name}.xlsx"
+        if file_path.exists():
+            file_path.unlink()
             
         wb.save(file_path)
         
-    return file_path
+    return str(file_path)
 
 def get_all_combos():
     for combo in Combo:

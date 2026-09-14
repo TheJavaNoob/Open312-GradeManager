@@ -1,0 +1,20 @@
+.git
+.gitignore
+.DS_Store
+**/.DS_Store
+__pycache__
+**/__pycache__
+*.py[cod]
+.pytest_cache
+.venv
+venv
+.env
+.env.*
+
+# 云端数据从 App Service 持久卷迁移，绝不写入镜像。
+data
+uploads
+exports
+test_data
+tests
+excel-templates

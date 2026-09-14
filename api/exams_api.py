@@ -3,12 +3,12 @@ from fastapi.responses import FileResponse
 from typing import List, Union
 from pydantic import BaseModel
 import os
-from pathlib import Path
 
 from api.auth_api import require_cohort, require_session
 from models.grades_models import ScoreType, StatisticType
 from services.auth import get_user_by_session_id
 from services.exams import edit_exam_data, get_all_exam_info, get_exam_data_table, get_exam_info_by_id, upload_exam, delete_exam_by_id, export_exam_data_to_excel
+from services.directories import EXPORTS_DIR
 from models.exams_models import ExamDataUpdate, ExamInfo, GetExamDataResponse, UploadExamResponse, SubsheetType
 from services.trends import get_radar_data, get_trends_data
 
@@ -105,7 +105,7 @@ def download_exam_report_api(
 ):
     try:
         # Ensure exports directory exists
-        exports_dir = Path("exports")
+        exports_dir = EXPORTS_DIR
         exports_dir.mkdir(exist_ok=True)
         
         file_path = export_exam_data_to_excel(

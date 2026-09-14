@@ -1,5 +1,4 @@
 import json
-from pathlib import Path
 from numpy import average
 import pandas as pd
 
@@ -12,6 +11,7 @@ from reports.data_analysis import analyze_data_for_trend
 from reports.data_formatting import format_included_subjects, format_subject_name
 from reports.excel_writing import assemble_trends_workbook
 from reports.sheet_generation import build_trend_dataframe
+from services.directories import EXPORTS_DIR
 
 list_exam_data: list[tuple[pd.DataFrame, ExamInfo]] = []
 
@@ -61,7 +61,7 @@ def get_trends_report(cohort_id, student_names:list[str], exam_ids:list[int]) ->
         wb = assemble_trends_workbook(list_trend_data)
     
     # Save the workbook to a file
-    output_dir = Path(__file__).parent.parent / "exports"
+    output_dir = EXPORTS_DIR
     output_dir.mkdir(parents=True, exist_ok=True)
     # Find the next available filename
     i = 1

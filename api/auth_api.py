@@ -1,3 +1,4 @@
+import os
 from typing import Optional
 from fastapi import APIRouter, HTTPException, Depends, Header, Cookie, Response
 
@@ -71,7 +72,8 @@ async def login_api(request: LoginRequest, response: Response) -> LoginResponse:
             key="session_id",
             value=result.session_id,
             httponly=True,
-            secure=False,
+            # 公网部署时通过环境变量要求浏览器仅在 HTTPS 下发送会话 Cookie。
+            secure=os.getenv("OPEN312_SECURE_COOKIE", "false").lower() == "true",
             samesite="lax",
             max_age= 3600 * 24,
             path="/"
@@ -125,4 +127,3 @@ async def verify_session_api(authorization: str = Header(None), session_id: str 
         valid=is_valid,
         error=None if is_valid else "无效或过期的会话"
     )
-
