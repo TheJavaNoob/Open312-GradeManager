@@ -360,36 +360,6 @@ def read_exam_data_by_id(exam_id: int):
                 grade_record_map[student_record_id] = []
             grade_record_map[student_record_id].append(grade_record)
 
-        # Get distinct student_record_ids
-        student_record_ids = grade_record_map.keys()
-
-        # Read student records by IDs
-        cursor.execute(
-            "SELECT id, person_id, class_id, student_number, name, subject_combination, grade_level, created_at FROM student_records WHERE id IN ({})".format(
-                ','.join('?' for _ in student_record_ids)
-            ),
-            tuple(student_record_ids)
-        )
-        student_records = cursor.fetchall()
-
-        # Map student records to their IDs
-        student_records_list = []
-        for row in student_records:
-            student_record = StudentRecord(
-                id=row[0],
-                person_id=row[1],
-                class_id=row[2],
-                student_number=row[3],
-                name=row[4],
-                subject_combination=Combo(row[5]),
-                grade_level=row[6],
-                created_at=datetime.fromisoformat(row[7])
-            )
-            student_records_list.append(student_record)
-            
-        # Sort student records by class_id and student_number
-        student_records_list.sort(key=lambda s: (s.class_id, s.student_number))
-            
         # Read statistic records for the exam
         cursor.execute(
             "SELECT id, exam_id, student_id, score_type_id, statistic_type_id, value FROM statistic_records WHERE exam_id = ?",
@@ -410,6 +380,32 @@ def read_exam_data_by_id(exam_id: int):
                 statistic_record_map[student_id] = []
             statistic_record_map[student_id].append(statistic_record)
 
+        # 赋分存储在统计记录中；没有原始分时也必须能读取到对应学生。
+        student_record_ids = set(grade_record_map) | set(statistic_record_map)
+
+        student_records_list = []
+        if student_record_ids:
+            cursor.execute(
+                "SELECT id, person_id, class_id, student_number, name, subject_combination, grade_level, created_at FROM student_records WHERE id IN ({})".format(
+                    ','.join('?' for _ in student_record_ids)
+                ),
+                tuple(student_record_ids)
+            )
+            for row in cursor.fetchall():
+                student_records_list.append(StudentRecord(
+                    id=row[0],
+                    person_id=row[1],
+                    class_id=row[2],
+                    student_number=row[3],
+                    name=row[4],
+                    subject_combination=Combo(row[5]),
+                    grade_level=row[6],
+                    created_at=datetime.fromisoformat(row[7])
+                ))
+
+        # Sort student records by class_id and student_number
+        student_records_list.sort(key=lambda s: (s.class_id, s.student_number))
+
         # Initialize DataFrame columns
         df_data = []
 
@@ -421,6 +417,11 @@ def read_exam_data_by_id(exam_id: int):
                 ("class_id", ""): student_record.class_id,
                 ("student_number", ""): student_record.student_number,
                 ("subject_combination", ""): student_record.subject_combination,
+                # 即使只导入了赋分，也保留可见且可编辑的原始分空列。
+                **{
+                    (tocol(subject), "original_score"): np.nan
+                    for subject in subjects_included
+                },
                 **{
                     (tocol(ScoreType(grade_record.subject_id)), "original_score"): float(grade_record.score)
                     for grade_record in grade_record_map.get(student_record.id, [])
