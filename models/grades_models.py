@@ -24,6 +24,7 @@ class ScoreType(IntEnum):
         TOTAL9 = 15
         TOTAL7 = 16
         TOTAL_INCOMPLETE = 17
+        MAX_TOTAL_RANK = 19
     """
     # 1-9: 单科
     CHINESE = 1      # 语文
@@ -52,6 +53,9 @@ class ScoreType(IntEnum):
     
     # 18：英语听说
     ENGLISH_SPEAKING = 18  # 英语听说
+
+    # 19：趋势页专用，跨考试聚合六科/九科总分排名
+    MAX_TOTAL_RANK = 19
 
 def to_combo_id(subject_ids: List[int]) -> int:
     """

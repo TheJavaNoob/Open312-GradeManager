@@ -88,6 +88,7 @@ def format_subject_name(subject_id: ScoreType) -> str:
         ScoreType.TOTAL7: "七科总分",
         ScoreType.TOTAL_INCOMPLETE: "总分",
         ScoreType.ENGLISH_SPEAKING: "英语听说",
+        ScoreType.MAX_TOTAL_RANK: "总分排名",
     }
     return subject_names.get(subject_id, "未知科目")
 

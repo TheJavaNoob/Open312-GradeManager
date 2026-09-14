@@ -74,6 +74,12 @@ def get_trends_report(cohort_id, student_names:list[str], exam_ids:list[int]) ->
 
 def get_trends_data(cohort_id:str, student_names, exam_ids, score_type:ScoreType, statistic_type:StatisticType):
     global list_exam_data
+
+    if score_type == ScoreType.MAX_TOTAL_RANK and statistic_type not in {
+        StatisticType.CLASS_RANK,
+        StatisticType.GRADE_RANK,
+    }:
+        raise ValueError("总分排名只支持班排或级排")
     
     with open_db(cohort_id):
         populate_exam_data_map(exam_ids)
@@ -89,6 +95,18 @@ def get_trends_data(cohort_id:str, student_names, exam_ids, score_type:ScoreType
                 "values": []
             }
             for exam_df, exam_info in list_exam_data:
+                exam_score_type = score_type
+                if score_type == ScoreType.MAX_TOTAL_RANK:
+                    totals_included = infer_totals_included(exam_info)
+                    # 只聚合完整的高中六科/九科总分，三四科总分视为缺失。
+                    if ScoreType.TOTAL6 in totals_included:
+                        exam_score_type = ScoreType.TOTAL6
+                    elif ScoreType.TOTAL9 in totals_included:
+                        exam_score_type = ScoreType.TOTAL9
+                    else:
+                        trends_data["values"].append(None)
+                        continue
+
                 student_row = exam_df.loc[exam_df[("name", "")] == student_name]
                 
                 if student_row.empty:
@@ -98,15 +116,15 @@ def get_trends_data(cohort_id:str, student_names, exam_ids, score_type:ScoreType
                 student_row = student_row.iloc[0]
 
                 if statistic_type == StatisticType.ORIGINAL_SCORE:
-                    statistic_type_str = get_score_tag(exam_info, score_type)
+                    statistic_type_str = get_score_tag(exam_info, exam_score_type)
                 else:
                     statistic_type_str = tocol(statistic_type)
 
-                if (tocol(score_type), statistic_type_str) not in student_row or pd.isna(student_row.at[(tocol(score_type), statistic_type_str)]):
+                if (tocol(exam_score_type), statistic_type_str) not in student_row or pd.isna(student_row.at[(tocol(exam_score_type), statistic_type_str)]):
                     trends_data["values"].append(None)
                     continue
 
-                trends_data["values"].append(student_row.at[(tocol(score_type), statistic_type_str)])
+                trends_data["values"].append(student_row.at[(tocol(exam_score_type), statistic_type_str)])
 
             list_trends_data.append(trends_data)
 

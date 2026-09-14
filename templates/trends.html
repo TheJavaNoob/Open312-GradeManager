@@ -202,6 +202,8 @@
                     <label for="subject-16" hidden> 七科总分</label>
                     <input type="radio" name="subject" value="17" id="subject-17" checked>
                     <label for="subject-17"> 总分</label>
+                    <input type="radio" name="subject" value="19" id="subject-19" hidden>
+                    <label for="subject-19" hidden> 总分排名</label>
                 </div>
             </div>
             <div class="form-row">
@@ -292,7 +294,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // Below are event listeners
     document.querySelectorAll('input[name="subject"], input[name="statistic"], input[name="chart"]').forEach(input => {
-        input.addEventListener('change', updateChart);
+        input.addEventListener('change', function() {
+            updateStatisticOptionsBySubject();
+            updateChart();
+        });
     });
 
     // Class filter listeners
@@ -408,7 +413,7 @@ function filterSubjectSelect(exam_ids) {
     if (exam_ids.length === 0) {
         // Show all subjects except 10-16 if no exams selected
         document.querySelectorAll('#subject-select input').forEach(input => {
-            if (input.value >= 10 && input.value <= 16) {
+            if ((input.value >= 10 && input.value <= 16) || input.value === "19") {
                 input.hidden = true;
                 input.nextElementSibling.hidden = true;
             } else {
@@ -438,6 +443,11 @@ function filterSubjectSelect(exam_ids) {
     
     // Combine subjects and totals
     const availableOptions = new Set([...availableSubjects, ...availableTotals]);
+    const hasSelectedExam = selectedExams.some(exam => exam.has_subject_selection);
+    const hasUnselectedExam = selectedExams.some(exam => !exam.has_subject_selection);
+    if (hasSelectedExam && hasUnselectedExam) {
+        availableOptions.add(19);
+    }
     
     // Filter radio buttons
     let maxAvailableValue = 0;
@@ -483,9 +493,24 @@ function filterSubjectSelect(exam_ids) {
             }
         }
     }
+
+    updateStatisticOptionsBySubject();
 }
 
 // --- UI Update Functions ---
+function updateStatisticOptionsBySubject() {
+    const isMaxTotalRank = getSelectedSubject() === 19;
+    const scoreInput = document.getElementById('statistic-0');
+    const scoreLabel = document.getElementById('stat-lbl-0');
+
+    scoreInput.hidden = isMaxTotalRank;
+    scoreLabel.hidden = isMaxTotalRank;
+    if (isMaxTotalRank && scoreInput.checked) {
+        scoreInput.checked = false;
+        document.getElementById('statistic-3').checked = true;
+    }
+}
+
 function updateUIByChartType() {
     const chartType = getSelectedChartType();
     const subjectSelect = document.getElementById('subject-select');
@@ -504,7 +529,7 @@ function updateUIByChartType() {
         document.getElementById('stat-lbl-3').textContent = "级排比";
         disableSubjectSel = true;
     }
-    for (let i = 1; i <= 17; i++) {
+    for (let i = 1; i <= 19; i++) {
         const input = document.getElementById(`subject-${i}`);
         if (input) {
             input.disabled = disableSubjectSel;
@@ -698,9 +723,17 @@ function populateLineChart(data, examIDs, ctx, statisticType) {
             tension: 0.1
         };
     });
+    const availableValues = datasets.flatMap(ds => ds.data.filter(v => v !== null && v !== undefined));
+    if (availableValues.length === 0) {
+        const message = getSelectedSubject() === 19
+            ? "所选考试没有六科或九科总分排名数据"
+            : "所选学生与考试没有可用数据";
+        displayError(message);
+        return;
+    }
     // Begin at zero only if statistic type is score
     const shouldBeginAtZero = document.getElementById('y-start-zero').checked;
-    const minValue = shouldBeginAtZero ? 0 : Math.min(...datasets.flatMap(ds => ds.data.filter(v => v !== null && v !== undefined)));
+    const minValue = shouldBeginAtZero ? 0 : Math.min(...availableValues);
 
     /*{label: "林昊翔", data: [360, 358], borderColor: "#FF6384", backgroundColor: "#FF638420", tension: 0.1}*/
     trendChart = new Chart(ctx, {
