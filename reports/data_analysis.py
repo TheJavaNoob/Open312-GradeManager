@@ -328,7 +328,7 @@ def make_column_key(column_index):
     is_subject = not column_index[1] == ""
     
     key1 = 0
-    metadata_order = ["student_number", "_student_record_id", "name", "class_id", "subject_combination"]
+    metadata_order = ["student_number", "_student_record_id", "_has_row_warning", "name", "class_id", "subject_combination"]
     score_type_order = [score_type.name.lower() for score_type in ScoreType if score_type.value < ScoreType.ENGLISH_SPEAKING.value]
     
     # insert "english_speaking" after "english"

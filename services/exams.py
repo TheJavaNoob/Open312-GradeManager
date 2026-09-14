@@ -4,6 +4,7 @@ import os
 import shutil
 from datetime import datetime
 from fastapi import UploadFile
+import pandas as pd
 from pypinyin import load_single_dict, lazy_pinyin, Style
 
 from database.database_reading import (
@@ -16,7 +17,7 @@ from database.database_reading import (
 from database.database_writing import erase_exam_by_id, write_or_overwrite_exam_data
 from models.exams_models import ExamDataUpdate, ExamInfo, GetExamDataResponse, SubsheetType, UploadExamResponse
 from models.grades_models import Combo, ScoreType
-from models.subject_dataclass_helpers import get_subjects_from_total, get_tag_value_dict, infer_totals_included
+from models.subject_dataclass_helpers import get_subjects_from_combo_and_grade_level, get_subjects_from_total, get_tag_value_dict, infer_totals_included, tocol
 from reports.data_analysis import analyze_data
 from reports.data_formatting import (
     format_combo_string,
@@ -115,7 +116,8 @@ def delete_exam_by_id(cohort_id: str, exam_id: int) -> None:
 def get_exam_data_table(cohort_id: str, exam_id: int, do_use_original_scores: bool) -> GetExamDataResponse:
     with open_db(cohort_id):
         df, exam_info = read_exam_data_by_id(exam_id)
-        
+
+        add_row_warning_flags(df, exam_info)
         df = analyze_data(df, exam_info, drop_internal_data=False)["main"]
 
         df_json, columns = convert_exam_data_to_table(df)
@@ -124,6 +126,33 @@ def get_exam_data_table(cohort_id: str, exam_id: int, do_use_original_scores: bo
             data=df_json,
             columns=columns
         )
+
+
+def add_row_warning_flags(df: pd.DataFrame, exam_info: ExamInfo) -> None:
+    """标记网页中存在缺考或未知选科组合的学生行。"""
+    subjects_included = exam_info.subjects_included or set()
+
+    def row_needs_warning(row: pd.Series) -> bool:
+        combo = Combo(int(row.at[("subject_combination", "")])) if ("subject_combination", "") in df.columns else Combo.NONE
+        if exam_info.has_subject_selection and combo == Combo.NONE:
+            return True
+
+        if exam_info.has_subject_selection:
+            subjects_expected = get_subjects_from_combo_and_grade_level(combo, exam_info.grade_level)
+            subjects_expected = subjects_expected.intersection(subjects_included)
+        else:
+            subjects_expected = subjects_included
+
+        for subject in subjects_expected:
+            original_column = (tocol(subject), "original_score")
+            normalized_column = (tocol(subject), "normalized_score")
+            has_original_score = original_column in df.columns and pd.notna(row.at[original_column])
+            has_normalized_score = normalized_column in df.columns and pd.notna(row.at[normalized_column])
+            if not has_original_score and not has_normalized_score:
+                return True
+        return False
+
+    df[("_has_row_warning", "")] = df.apply(row_needs_warning, axis=1).astype(bool)
 
 def convert_exam_data_to_table(df):
     translation_dict = get_translation_dict()

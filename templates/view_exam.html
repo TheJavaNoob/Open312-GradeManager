@@ -37,6 +37,16 @@
         margin-right: 20px;
     }
 
+    .tabulator-row.exam-warning-row,
+    .tabulator-row.exam-warning-row .tabulator-cell {
+        background-color: #fdecec;
+    }
+
+    .tabulator-row.exam-warning-row:hover,
+    .tabulator-row.exam-warning-row:hover .tabulator-cell {
+        background-color: #f9dddd;
+    }
+
 </style>
 {% endblock %}
 
@@ -225,6 +235,12 @@
             virtualDom: true,
             layout: "fitColumns",
             placeholder: "正在加载考试数据...",
+            rowFormatter: function(row) {
+                row.getElement().classList.toggle(
+                    "exam-warning-row",
+                    Boolean(row.getData()._has_row_warning)
+                );
+            },
             columns: []
         });
         getExamData(examId);
