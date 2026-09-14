@@ -83,7 +83,7 @@ async def root(request: Request):
 @router.get("/login", response_class=HTMLResponse)
 async def login_page(request: Request):
     """Login page"""
-    return templates.TemplateResponse("login.html", {"request": request, "hide_navbar": True})
+    return templates.TemplateResponse(request, "login.html", {"request": request, "hide_navbar": True})
 
 @router.get("/cohorts", response_class=HTMLResponse)
 async def cohort_selection_page(request: Request):
@@ -94,7 +94,7 @@ async def cohort_selection_page(request: Request):
     
     session_id, current_user, _ = auth_result
 
-    return templates.TemplateResponse("cohorts.html", {
+    return templates.TemplateResponse(request, "cohorts.html", {
         "request": request, 
         "current_user": current_user,
         "cohorts": get_all_cohorts()
@@ -113,7 +113,7 @@ async def exam_list_page(request: Request):
     if not cohort:
         return RedirectResponse(url="cohorts", status_code=302)
     
-    return templates.TemplateResponse("exams.html", {
+    return templates.TemplateResponse(request, "exams.html", {
         "request": request,
         "current_user": current_user,
         "current_cohort": cohort,
@@ -132,7 +132,7 @@ async def exam_detail_page(request: Request, exam_id: int):
     if not current_cohort:
         return RedirectResponse(url="cohorts", status_code=302)
     
-    return templates.TemplateResponse("exam_detail.html", {
+    return templates.TemplateResponse(request, "exam_detail.html", {
         "request": request,
         "exam_id": exam_id,
         "current_user": current_user,
@@ -151,7 +151,7 @@ async def exam_upload_page(request: Request):
     if not current_cohort:
         return RedirectResponse(url="cohorts", status_code=302)
 
-    return templates.TemplateResponse("add_exam.html", {
+    return templates.TemplateResponse(request, "add_exam.html", {
         "request": request,
         "current_user": current_user,
         "current_cohort": current_cohort
@@ -166,7 +166,7 @@ async def export_page(request: Request):
     
     session_id, current_user, current_cohort = auth_result
     
-    return templates.TemplateResponse("export.html", {
+    return templates.TemplateResponse(request, "export.html", {
         "request": request,
         "current_user": current_user,
         "current_cohort": current_cohort
@@ -184,7 +184,7 @@ async def admin_page(request: Request):
     if current_user.role != "admin":
         return RedirectResponse(url="", status_code=302)
     
-    return templates.TemplateResponse("admin.html", {
+    return templates.TemplateResponse(request, "admin.html", {
         "request": request,
         "current_user": current_user,
         "cohorts": get_all_cohorts_as_json(),
@@ -209,7 +209,7 @@ async def view_exam_page(request: Request):
     
     try:
         exam_info = get_exam_info_by_id(current_cohort.id, int(exam_id))
-        return templates.TemplateResponse("view_exam.html", {
+        return templates.TemplateResponse(request, "view_exam.html", {
             "request": request,
             "current_user": current_user,
             "current_cohort": current_cohort,
@@ -218,7 +218,7 @@ async def view_exam_page(request: Request):
             "classes": get_classes(current_cohort.id)
         })
     except Exception as e:
-        return templates.TemplateResponse("error.html", {
+        return templates.TemplateResponse(request, "error.html", {
             "request": request,
             "error_message": str(e)
         })
@@ -236,7 +236,7 @@ async def export_exam_page(request: Request):
         return RedirectResponse(url="cohorts", status_code=302)
     
     try:
-        return templates.TemplateResponse("export_exam.html", {
+        return templates.TemplateResponse(request, "export_exam.html", {
             "request": request,
             "current_user": current_user,
             "current_cohort": current_cohort,
@@ -244,7 +244,7 @@ async def export_exam_page(request: Request):
             "classes": get_classes(current_cohort.id)
         })
     except Exception as e:
-        return templates.TemplateResponse("error.html", {
+        return templates.TemplateResponse(request, "error.html", {
             "request": request,
             "error_message": str(e)
         })
@@ -261,7 +261,7 @@ async def trends_page(request: Request):
     if not current_cohort:
         return RedirectResponse(url="cohorts", status_code=302)
 
-    return templates.TemplateResponse("trends.html", {
+    return templates.TemplateResponse(request, "trends.html", {
         "request": request,
         "current_user": current_user,
         "current_cohort": current_cohort,

@@ -85,7 +85,7 @@ templates = Jinja2Templates(directory="templates")
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException):
     if "text/html" in request.headers.get("accept", ""):
-        return templates.TemplateResponse("error.html", {
+        return templates.TemplateResponse(request, "error.html", {
             "request": request,
             "error_message": exc.detail
         })
@@ -100,7 +100,7 @@ async def http_exception_handler(request: Request, exc: HTTPException):
 async def general_exception_handler(request: Request, exc: Exception):
     logger.error(f"Unexpected error: {exc}")
     if "text/html" in request.headers.get("accept", ""):
-        return templates.TemplateResponse("error.html", {
+        return templates.TemplateResponse(request, "error.html", {
             "request": request,
             "error_message": str(exc)
         })
