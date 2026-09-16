@@ -115,7 +115,7 @@
             table.clearFilter();
         }
     }
-    var updatedRecords = [];
+    const updatedRecords = new Map();
     /*
     [{
         student_record_id: int,
@@ -124,17 +124,16 @@
     }]
     */
     function didEditData(studentRecordID, field, newValue) {
-        const field1 = field.split(":")[0];
-        const field2 = field.split(":")[1] || "";
-        // This is a hidden field for internal use
-        updatedRecords.push({
+        // 同一单元格反复编辑时只保留最后一次修改，避免重复写入。
+        const updateKey = `${studentRecordID}:${field}`;
+        updatedRecords.set(updateKey, {
             student_record_id: studentRecordID,
-            field: field1 + (field2 ? ":" + field2 : ""),
+            field: field,
             new_value: newValue
         });
     }
     async function saveEdits() {
-        if (updatedRecords.length === 0) {
+        if (updatedRecords.size === 0) {
             // Hide self
             document.getElementById("save-edits-btn").style.display = "none";
             return; // No edits to save
@@ -144,6 +143,8 @@
             alert('更新数据失败，无法识别考试ID');
             return;
         }
+        const saveButton = document.getElementById("save-edits-btn");
+        saveButton.disabled = true;
         try {
             const response = await fetch(`api/exams/edit_exam_data/${examId}`, {
                 method: 'POST',
@@ -152,21 +153,23 @@
                 },
                 body: JSON.stringify({
                     exam_id: examId,
-                    updates: updatedRecords
+                    updates: Array.from(updatedRecords.values())
                 })
             });
             if (!response.ok) {
                 const errorData = await response.json();
-                alert("保存修改失败" + errorData.detail)
+                throw new Error(errorData.detail || "服务器拒绝了本次修改");
             }
-            // Clear the updates array on success
-            updatedRecords = [];
+            updatedRecords.clear();
+            saveButton.style.display = "none";
             alert('修改已保存');
-            // Reload page to reflect saved changes
-            //location.reload();
+            // 重新读取，以刷新总分、赋分和排名等派生数据。
+            await getExamData(examId);
         } catch (error) {
             console.error('保存修改失败:', error);
-            alert('保存修改失败');
+            alert('保存修改失败: ' + error.message);
+        } finally {
+            saveButton.disabled = false;
         }
     }
     function filterByCombo(comboId){
@@ -191,7 +194,7 @@
             columns.forEach(column => {
                 if (column.columns) {
                     column.columns.forEach(subColumn => {
-                        if (subColumn.field.includes("original_score")) {
+                        if (subColumn.field.endsWith(":original_score")) {
                             // Set editable
                             subColumn.editor = "number";
                             subColumn.editorParams = {
@@ -202,8 +205,13 @@
                             subColumn.cellEdited = function(cell) {
                                 const rowData = cell.getRow().getData();
                                 const field = cell.getField();
-                                const newValue = cell.getValue();
-                                console.log(rowData);
+                                const rawValue = cell.getValue();
+                                if (rawValue === "" || rawValue === null) {
+                                    alert("成绩不能为空");
+                                    cell.restoreOldValue();
+                                    return;
+                                }
+                                const newValue = Number(rawValue);
                                 didEditData(rowData._student_record_id, field, newValue);
                                 cell.getElement().style.backgroundColor = "#fff3b0";
                                 // Show save button

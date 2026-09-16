@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional, Union
+from typing import Optional
 from pydantic import BaseModel, Field
 
 from models.grades_models import ScoreType
@@ -53,7 +53,7 @@ class SubsheetType(BaseModel):
 class ExamDataUpdate(BaseModel):
     student_record_id: int
     field: str
-    new_value: Union[float, int]
+    new_value: float = Field(ge=0, le=150, allow_inf_nan=False)
 
 # Response Models
 class UploadExamResponse(BaseModel):

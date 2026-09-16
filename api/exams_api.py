@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse
-from typing import List, Union
+from typing import List
 from pydantic import BaseModel
 import os
 
@@ -175,13 +175,17 @@ class EditExamDataRequest(BaseModel):
     updates: List[ExamDataUpdate]
     
 @router.post("/edit_exam_data/{exam_id}")
-def edit_exam_data_api(request: EditExamDataRequest, 
+def edit_exam_data_api(exam_id: int,
+                        request: EditExamDataRequest,
                         session_id: str = Depends(require_session), 
                         cohort_id: str = Depends(require_cohort)):
     try:
-        edit_exam_data(cohort_id, request.exam_id, request.updates)
+        if request.exam_id != exam_id:
+            raise ValueError("请求路径与请求体中的考试ID不一致")
+
+        updated_count = edit_exam_data(cohort_id, exam_id, request.updates)
         
-        return {"message": "成绩更新成功"}
+        return {"message": "成绩更新成功", "updated_count": updated_count}
     
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

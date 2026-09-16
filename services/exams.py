@@ -14,10 +14,10 @@ from database.database_reading import (
     read_exam_info_by_id,
     read_score_types_by_exam_id,
 )
-from database.database_writing import erase_exam_by_id, write_or_overwrite_exam_data
+from database.database_writing import erase_exam_by_id, write_exam_data_updates
 from models.exams_models import ExamDataUpdate, ExamInfo, GetExamDataResponse, SubsheetType, UploadExamResponse
 from models.grades_models import Combo, ScoreType
-from models.subject_dataclass_helpers import get_subjects_from_combo_and_grade_level, get_subjects_from_total, get_tag_value_dict, infer_totals_included, tocol
+from models.subject_dataclass_helpers import get_subjects_from_combo_and_grade_level, get_subjects_from_total, infer_totals_included, tocol
 from reports.data_analysis import analyze_data
 from reports.data_formatting import (
     format_combo_string,
@@ -231,7 +231,7 @@ def get_all_combos():
                 "name": format_combo_string(combo)
             }
 
-def edit_exam_data(cohort_id: str, exam_id: int, updated_records: List[ExamDataUpdate]) -> None:
+def edit_exam_data(cohort_id: str, exam_id: int, updated_records: List[ExamDataUpdate]) -> int:
     """
     updated_records: {
         "student_record_id": int,
@@ -239,22 +239,25 @@ def edit_exam_data(cohort_id: str, exam_id: int, updated_records: List[ExamDataU
         "new_value": float
     }
     """
-    with open_db(cohort_id):
-        for record in updated_records:
-            student_record_id = record.student_record_id
-            field = record.field
-            new_value = record.new_value
+    parsed_updates = {}
+    for record in updated_records:
+        parts = record.field.split(":")
+        if len(parts) != 2:
+            raise ValueError(f"无法识别修改字段: {record.field}")
 
-            tag_val_dict = get_tag_value_dict()
-            statistic_type, score_type = field.split(":")
-            
-            statistic_type_id = tag_val_dict.get(statistic_type, None)
-            score_type_id = tag_val_dict.get(score_type, None)
-            
-            if statistic_type_id is None or score_type_id is None:
-                raise ValueError(f"无法识别修改字段: {field}")
-            print(f"Updating student_record_id={student_record_id}, score_type_id={score_type_id}, statistic_type_id={statistic_type_id} to new_value={new_value}")
-            
-            # write_or_overwrite_exam_data(
-            #     exam_id, student_record_id, score_type_id, statistic_type_id, new_value
-            # )
+        score_type_tag, statistic_type_tag = parts
+        try:
+            score_type = ScoreType[score_type_tag.upper()]
+        except KeyError as exc:
+            raise ValueError(f"无法识别修改科目: {score_type_tag}") from exc
+
+        if statistic_type_tag != "original_score":
+            raise ValueError(f"不允许修改该成绩字段: {statistic_type_tag}")
+
+        # 同一单元格在一次保存前可能被编辑多次，批量提交时以最后一次为准。
+        key = (record.student_record_id, score_type)
+        parsed_updates[key] = record.new_value
+
+    updates = [(*key, value) for key, value in parsed_updates.items()]
+    with open_db(cohort_id):
+        return write_exam_data_updates(exam_id, updates)

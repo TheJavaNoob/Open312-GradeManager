@@ -368,33 +368,66 @@ def debug_erase_everything():
     finally:
         cursor.close()
         
-def write_or_overwrite_exam_data(exam_id:int, student_record_id:int, score_type_id: int, statistic_type_id: int, value: float) -> None:
+def write_exam_data_updates(
+    exam_id: int,
+    updates: list[tuple[int, ScoreType, float]],
+) -> int:
+    """原子地写入一批原始成绩修改，并返回实际修改的单元格数量。"""
     conn = _get_cohort_db_connection()
     cursor = conn.cursor()
-    
+
     try:
-        if statistic_type_id == StatisticType.ORIGINAL_SCORE:
-            # For original scores, we update the grade_records table
+        cursor.execute("SELECT 1 FROM exam_info WHERE id = ?", (exam_id,))
+        if cursor.fetchone() is None:
+            raise ValueError(f"考试ID {exam_id} 不存在")
+
+        cursor.execute("SELECT subject_id FROM exam_subjects WHERE exam_id = ?", (exam_id,))
+        included_subject_ids = {row[0] for row in cursor.fetchall()}
+
+        student_ids = {student_id for student_id, _, _ in updates}
+        associated_student_ids: set[int] = set()
+        if student_ids:
+            placeholders = ",".join("?" for _ in student_ids)
+            params = (exam_id, *student_ids)
             cursor.execute(
-                """
-                INSERT OR REPLACE INTO grade_records (exam_id, student_record_id, subject_id, score)
-                VALUES (?, ?, ?, ?)
-                """,
-                (exam_id, student_record_id, score_type_id, value)
+                f"SELECT student_record_id FROM grade_records "
+                f"WHERE exam_id = ? AND student_record_id IN ({placeholders}) "
+                f"UNION SELECT student_id FROM statistic_records "
+                f"WHERE exam_id = ? AND student_id IN ({placeholders})",
+                (*params, *params),
             )
-        else:
-            # For other statistic types, we update the statistic_records table
-            cursor.execute(
-                """
-                INSERT OR REPLACE INTO statistic_records (exam_id, student_id, score_type_id, statistic_type_id, value)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (exam_id, student_record_id, score_type_id, statistic_type_id, value)
-            )
+            associated_student_ids = {row[0] for row in cursor.fetchall()}
+
+        unknown_students = student_ids - associated_student_ids
+        if unknown_students:
+            ids = "、".join(str(student_id) for student_id in sorted(unknown_students))
+            raise ValueError(f"学生记录不属于该考试: {ids}")
+
+        invalid_subjects = {
+            score_type.value
+            for _, score_type, _ in updates
+            if score_type.value not in included_subject_ids
+        }
+        if invalid_subjects:
+            ids = "、".join(str(subject_id) for subject_id in sorted(invalid_subjects))
+            raise ValueError(f"考试不包含以下科目: {ids}")
+
+        # 先删除逻辑主键对应的所有旧行，可顺便清理历史重复数据，再插入新值。
+        cursor.executemany(
+            "DELETE FROM grade_records WHERE exam_id = ? AND student_record_id = ? AND subject_id = ?",
+            [(exam_id, student_id, score_type.value) for student_id, score_type, _ in updates],
+        )
+        cursor.executemany(
+            "INSERT INTO grade_records (exam_id, student_record_id, subject_id, score) VALUES (?, ?, ?, ?)",
+            [
+                (exam_id, student_id, score_type.value, value)
+                for student_id, score_type, value in updates
+            ],
+        )
         conn.commit()
-        
-    except Exception as e:
+        return len(updates)
+    except Exception:
         conn.rollback()
-        raise e
+        raise
     finally:
         cursor.close()
