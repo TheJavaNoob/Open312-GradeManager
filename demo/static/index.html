@@ -6,13 +6,17 @@
   <meta name="description" content="Explore synthetic exam records, subject-choice inference and converted scores in Open312 Grade Manager Demo.">
   <title>Open312 Grade Manager Demo</title>
   <link rel="stylesheet" href="/assets/vendor/tabulator.min.css">
+  <link rel="stylesheet" href="/assets/vendor/tom-select.css">
   <link rel="stylesheet" href="/assets/demo.css?v=__DEMO_ASSET_VERSION__">
   <script src="/assets/vendor/tabulator.min.js" defer></script>
+  <script src="/assets/vendor/tom-select.complete.min.js" defer></script>
+  <script src="/assets/vendor/chart.umd.min.js" defer></script>
   <script src="/assets/demo.js?v=__DEMO_ASSET_VERSION__" defer></script>
+  <script src="/assets/trends.js?v=__DEMO_ASSET_VERSION__" defer></script>
 </head>
 <body>
 <header class="site-header"><div class="header-inner"><h1>Open312 Grade Manager Demo</h1><a class="source-link" href="https://github.com/TheJavaNoob/Open312-GradeManager/tree/codex/render-demo" target="_blank" rel="noopener noreferrer">View source ↗</a></div></header>
-<nav class="navbar" aria-label="Demo views"><div class="nav-inner"><button type="button" data-view="overview" class="active" aria-current="page">Overview</button><button type="button" data-view="exams">Exams</button><span class="nav-note">Sample cohort · No login required</span></div></nav>
+<nav class="navbar" aria-label="Demo views"><div class="nav-inner"><button type="button" data-view="overview" class="active" aria-current="page">Overview</button><button type="button" data-view="exams">Exams</button><button type="button" data-view="trends">Trends &amp; Analysis</button><span class="nav-note">Sample cohort · No login required</span></div></nav>
 <main id="workspace">
   <p id="app-status" role="status" aria-live="polite">Loading the sample exams…</p><p id="app-error" role="alert" hidden></p><noscript><p>Enable JavaScript to explore the sample exams.</p></noscript>
   <div id="demo-content" hidden>
@@ -43,19 +47,36 @@
       <div class="filters"><label for="class-filter">Class</label><select id="class-filter"><option value="">All classes</option></select><label for="track-filter">Track</label><select id="track-filter"><option value="">All tracks</option><option>Physics</option><option>History</option></select><label for="combo-filter">Combination</label><select id="combo-filter"><option value="">All combinations</option></select><input id="student-search" type="search" aria-label="Find a student" placeholder="Search name or student ID…" autocomplete="off"><button type="button" id="reset-filters">Reset filters</button></div>
       <div id="exam-table" aria-label="Exam data with grouped subject headers"></div>
     </section>
-    <div id="legacy-mode" class="legacy-mode" hidden><label for="score-mode">Score mode</label><select id="score-mode"><option value="converted">Converted scores</option><option value="raw">Raw scores</option></select></div>
-      <section id="view-progress" class="view" aria-labelledby="progress-title" hidden>
-        <div class="section-heading"><div><div class="eyebrow">BEYOND A SINGLE EXAM</div><h2 id="progress-title">Follow the learning journey.</h2><p>Start with a sample story, or compare up to three students of your choice.</p></div></div>
-        <div id="story-cards" class="story-grid"></div>
-        <div class="chart-card"><div class="chart-controls"><label>Student 1<select id="student-1"></select></label><label>Student 2<select id="student-2"></select></label><label>Student 3<select id="student-3"></select></label><label>Chart<select id="chart-type"><option value="line">Progress over time</option><option value="radar">Subject profile</option></select></label><label>Subject<select id="trend-subject"><option value="total">Six-subject total</option></select></label><label>Measure<select id="trend-metric"><option value="score">Score</option><option value="rank">Rank</option></select></label></div>
-        <div class="chart-heading"><h3 id="chart-title">Score progress</h3><span id="chart-note"></span></div><div id="chart" class="chart-container" role="img" aria-label="Student score chart"></div><div id="chart-legend" class="chart-legend"></div><p id="chart-caption" class="chart-caption"></p>
-        <details class="data-details"><summary>View the chart data as a table</summary><div class="table-scroll" id="chart-data"></div></details></div>
-      </section>
-      <section id="view-export" class="view" aria-labelledby="export-title" hidden>
-        <div class="section-heading"><div><div class="eyebrow">FROM ANALYSIS TO ACTION</div><h2 id="export-title">A report you can take away.</h2><p>Generate an English Excel workbook from the same results shown in this demo.</p></div></div>
-        <div class="export-grid"><form id="report-form" class="export-card"><label>Sample exam<select id="report-exam"></select></label><p id="report-mode"></p><fieldset><legend>Workbook contents</legend><label class="check"><input type="checkbox" checked disabled> Exam results and subject key <span>Always included</span></label><label class="check"><input id="include-summary" type="checkbox" checked> Class summary</label><label class="check"><input id="include-trends" type="checkbox" checked> Student score and rank trends</label></fieldset><button type="submit" id="download-report" class="primary-button">Download Excel report ↓</button><p id="download-status" role="status" aria-live="polite"></p></form><aside class="report-preview"><div class="eyebrow">INSIDE THE WORKBOOK</div><div class="sheet-preview"><div class="sheet-top"><i></i><i></i><i></i><span>Open312 report.xlsx</span></div><div class="sheet-rows"><span>Student</span><span>C</span><span>M</span><span>E</span><span>Total</span><span>Noah Lin</span><span>…</span><span>…</span><span>…</span><span>…</span><span>Emma Xu</span><span>…</span><span>…</span><span>…</span><span>…</span><span>Leo Chen</span><span>…</span><span>…</span><span>…</span><span>…</span></div><div class="sheet-tabs">Results &nbsp; / &nbsp; Class summary &nbsp; / &nbsp; Guide</div></div><p>Real calculations, a real workbook.<br>All identities and scores remain fictional.</p><small>Exports include the full selected exam. Table filters affect browsing only.</small></aside></div>
-      </section>
-
+    <section id="view-trends" class="view" aria-labelledby="analysis-title" hidden>
+      <div class="section-heading"><h2 id="analysis-title">Trends &amp; Analysis <span class="badge">Synthetic data</span></h2></div>
+      <div id="analysis-presets" class="analysis-presets" role="group" aria-label="Sample analyses"><span>Try a sample:</span><button type="button" data-preset="totals">Compare totals</button><button type="button" data-preset="types">Compare exam types</button><button type="button" data-preset="profiles">Subject profiles</button></div>
+      <p id="analysis-preset-note" class="muted"></p>
+      <p id="analysis-status" role="status" aria-live="polite">Loading the analysis controls…</p>
+      <div id="analysis-workspace" class="analysis-layout" hidden>
+        <aside class="analysis-sidebar" aria-label="Students and exams">
+          <h3>Students <small>Up to 5</small></h3>
+          <label for="analysis-students" class="sr-only">Students to compare</label><select id="analysis-students" multiple placeholder="Search name or student ID…"></select>
+          <label class="analysis-filter-label" for="analysis-class">Filter students by class</label><select id="analysis-class"><option value="">All classes</option></select>
+          <h3>Exams</h3>
+          <input type="search" id="analysis-search" aria-label="Search exams" placeholder="Search exams…">
+          <div class="analysis-exam-filters"><select id="analysis-kind" aria-label="Exam type"><option value="">All exam types</option><option value="nine">Nine subjects</option><option value="selected">Selected subjects</option><option value="partial">Partial subjects</option></select><select id="analysis-grade" aria-label="Grade"><option value="">All grades</option><option value="10">Grade 10</option><option value="11">Grade 11</option></select><button type="button" id="analysis-select-all">Select all shown</button></div>
+          <div id="analysis-exams" aria-label="Exams to compare"></div>
+        </aside>
+        <div class="analysis-main">
+          <div class="analysis-controls">
+            <fieldset id="analysis-metric-field"><legend>Subject or total</legend><div id="analysis-metrics" class="analysis-options" role="radiogroup" aria-label="Subject or total"></div></fieldset>
+            <div class="analysis-control-row"><fieldset><legend>Measure</legend><div class="analysis-options"><label id="analysis-score-label"><input type="radio" name="analysis-statistic" value="score" checked>Score</label><label><input type="radio" name="analysis-statistic" value="class_rank">Class rank</label><label><input type="radio" name="analysis-statistic" value="grade_rank">Cohort / track rank</label></div></fieldset><fieldset><legend>Chart</legend><div class="analysis-options"><label><input type="radio" name="analysis-chart" value="line" checked>Line</label><label><input type="radio" name="analysis-chart" value="radar">Radar</label></div></fieldset></div>
+            <div class="analysis-chart-actions"><label><input type="checkbox" id="analysis-zero"> Start axis at zero</label><button type="button" id="analysis-refresh">Refresh chart</button></div>
+          </div>
+          <p id="analysis-rule" class="analysis-rule"></p>
+          <h3 id="analysis-chart-title">Exam comparison</h3>
+          <div class="analysis-chart"><canvas id="analysis-chart" role="img" aria-label="Student comparison chart">Chart data is available in the table below.</canvas></div>
+          <p id="analysis-chart-note" class="muted"></p>
+          <details class="analysis-data"><summary>View chart data</summary><div class="table-scroll" id="analysis-data"></div></details>
+          <p class="analysis-identity">Students remain linked by name within the cohort when their class, student ID or subject choices change. Chart tooltips show each exam's historical record.</p>
+        </div>
+      </div>
+    </section>
   </div>
 </main>
 <footer>Open312 · TheJavaNoob · Synthetic demonstration data</footer>

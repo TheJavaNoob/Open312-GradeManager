@@ -9,7 +9,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 # Configure isolation before importing modules that cache their data paths.
 demo_data_dir = Path(os.getenv("OPEN312_DEMO_DATA_DIR", "/tmp/open312-demo"))
@@ -22,6 +22,7 @@ os.environ["OPEN312_DATA_DIR"] = str(demo_data_dir)
 
 from demo.data import build_catalog, create_report
 from demo.samples import build_samples, make_report, source_file
+from demo.analysis import build_catalog as build_analysis_catalog, chart_data
 from services.directories import ROOT_DIR
 
 if ROOT_DIR.resolve() != demo_data_dir:
@@ -29,7 +30,7 @@ if ROOT_DIR.resolve() != demo_data_dir:
 
 assets = Path(__file__).resolve().parent / "demo" / "static"
 # Content-based URLs keep returning visitors from mixing old scripts with new markup.
-asset_version = sha256((assets / "demo.js").read_bytes() + (assets / "demo.css").read_bytes()).hexdigest()[:12]
+asset_version = sha256(b"".join((assets / name).read_bytes() for name in ["demo.js", "demo.css", "trends.js"])).hexdigest()[:12]
 logger = logging.getLogger("open312.demo")
 
 
@@ -37,7 +38,8 @@ logger = logging.getLogger("open312.demo")
 async def lifespan(app: FastAPI):
     app.state.catalog = build_catalog()
     app.state.samples = build_samples()
-    logger.info("Demo ready: read-only sample exams and legacy progress views")
+    app.state.analysis = build_analysis_catalog(app.state.samples)
+    logger.info("Demo ready: read-only exams and trend analysis")
     yield
 
 
@@ -65,6 +67,28 @@ def catalog(request: Request):
 @app.get("/api/demo/samples")
 def samples(request: Request):
     return request.app.state.samples["meta"]
+
+
+class AnalysisRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    students: list[int] = Field(min_length=1, max_length=5)
+    exams: list[int] = Field(min_length=1, max_length=50)
+    metric: Literal["chinese", "math", "english", "physics", "chemistry", "biology", "history", "politics", "geography", "total3", "total4", "total6", "total9", "overall_rank"] = "total6"
+    statistic: Literal["score", "class_rank", "grade_rank"] = "score"
+    chart: Literal["line", "radar"] = "line"
+
+
+@app.get("/api/demo/analysis/catalog")
+def analysis_catalog(request: Request):
+    return request.app.state.analysis
+
+
+@app.post("/api/demo/analysis/chart")
+def analysis_chart(request: Request, options: AnalysisRequest):
+    try:
+        return chart_data(request.app.state.samples, request.app.state.analysis, options.students, options.exams, options.metric, options.statistic, options.chart)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
 
 
 def get_sample(request: Request, exam_id: int, stage: str):

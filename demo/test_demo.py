@@ -115,6 +115,56 @@ class DemoIntegrationTests(unittest.TestCase):
         self.assertEqual(before, hashlib.sha256(database.read_bytes()).digest())
         self.assertEqual(self.app.state.catalog, rebuilt)
 
+    def test_analysis_presets_totals_and_mixed_exam_rank(self):
+        catalog = self.client.get('/api/demo/analysis/catalog').json()
+        self.assertEqual(len(catalog['students']), 120)
+        self.assertEqual([preset['key'] for preset in catalog['presets']], ['totals', 'types', 'profiles'])
+        from demo.analysis import available_metrics
+        self.assertTrue({'total3','total9'} <= available_metrics(catalog['exams'][:2]))
+        self.assertTrue({'total3','total4','total6'} <= available_metrics(catalog['exams'][2:4]))
+        mixed = available_metrics(catalog['exams'])
+        self.assertEqual(mixed, {'chinese','math','english','total3','overall_rank'})
+        for preset in catalog['presets']:
+            response = self.client.post('/api/demo/analysis/chart', json={key:preset[key] for key in ['students','exams','metric','statistic','chart']})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(len(response.json()['series']), 3)
+            if preset['chart'] == 'radar':
+                self.assertEqual(len(response.json()['labels']), 6)
+        response = self.client.post('/api/demo/analysis/chart', json={'students':[1,2,3,4,5], 'exams':[5,4,3,2,1], 'metric':'overall_rank', 'statistic':'grade_rank'})
+        data = response.json()
+        self.assertEqual(len(data['series']), 5)
+        self.assertEqual([exam['id'] for exam in data['exams']], [1,2,3,4,5])
+        for series in data['series']:
+            self.assertIsNone(series['points'][-1]['value'])
+            for index, point in enumerate(series['points'][:-1], 1):
+                source = next(row for row in self.app.state.samples['details'][(index,'calculated')]['rows'] if row['id']==series['id'])
+                self.assertEqual(point['value'], source[f'{"total9" if index<=2 else "total6"}:grade_rank'])
+        for options in [
+            {'students':[1], 'exams':[1,3], 'metric':'total6'},
+            {'students':[1], 'exams':[1,3], 'metric':'overall_rank', 'statistic':'score'},
+            {'students':[999], 'exams':[1], 'metric':'total3'},
+        ]:
+            self.assertEqual(self.client.post('/api/demo/analysis/chart', json=options).status_code, 400)
+        self.assertEqual(self.client.post('/api/demo/analysis/chart', json={'students':[1,2,3,4,5,6], 'exams':[1]}).status_code, 422)
+
+    def test_radar_uses_valid_exam_counts_and_subject_populations(self):
+        # Student 77 misses English on exam 4; the mean must use exam 3 only.
+        response = self.client.post('/api/demo/analysis/chart', json={'students':[77], 'exams':[3,4], 'chart':'radar'})
+        data = response.json()
+        english = next(index for index, subject in enumerate(data['subjects']) if subject['key']=='english')
+        self.assertEqual(data['series'][0]['counts'][english], 1)
+        source = next(row for row in self.app.state.samples['details'][(3,'calculated')]['rows'] if row['id']==77)
+        self.assertEqual(data['series'][0]['values'][english], round(source['english:original_score']/150*100,2))
+        rows = self.app.state.samples['details'][(3,'calculated')]['rows']
+        selected = next(row for row in rows if row['biology:grade_rank'] is not None)
+        population = sum(row['biology:grade_rank'] is not None for row in rows)
+        self.assertLess(population, 120)
+        data = self.client.post('/api/demo/analysis/chart', json={'students':[selected['id']], 'exams':[3], 'chart':'radar', 'statistic':'grade_rank'}).json()
+        biology = next(index for index, subject in enumerate(data['subjects']) if subject['key']=='biology')
+        series = data['series'][0]
+        self.assertEqual(series['values'][biology], round((population-selected['biology:grade_rank'])/population*100,2))
+        self.assertEqual(series['evidence'][biology][0]['population'], population)
+
     def test_exam_samples_preserve_identity_and_infer_only_when_supported(self):
         meta = self.client.get('/api/demo/samples').json()
         self.assertEqual(len(meta['exams']), 5)
