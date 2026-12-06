@@ -6,7 +6,7 @@ services:
     branch: codex/render-demo
     region: ohio
     plan: free
-    buildCommand: pip install -r requirements.txt
+    buildCommand: pip install -r requirements.txt -c demo/constraints.txt
     startCommand: uvicorn demo_app:app --host 0.0.0.0 --port $PORT --workers 1 --no-access-log
     healthCheckPath: /health
     autoDeployTrigger: "off"

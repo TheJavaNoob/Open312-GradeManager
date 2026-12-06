@@ -1,9 +1,14 @@
+import logging
 import os
+from contextlib import asynccontextmanager
+from io import BytesIO
 from pathlib import Path
+from typing import Literal
 
-from fastapi import Request
-from fastapi.responses import HTMLResponse, JSONResponse
-
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict
 
 # Configure isolation before importing modules that cache their data paths.
 demo_data_dir = Path(os.getenv("OPEN312_DEMO_DATA_DIR", "/tmp/open312-demo"))
@@ -12,30 +17,99 @@ if not demo_data_dir.is_absolute() or demo_data_dir.name != "open312-demo":
 demo_data_dir = demo_data_dir.resolve()
 if demo_data_dir.name != "open312-demo" or demo_data_dir.is_relative_to(Path(__file__).resolve().parent):
     raise RuntimeError("Demo 数据目录不能位于代码仓库内或指向其他环境")
-
 os.environ["OPEN312_DATA_DIR"] = str(demo_data_dir)
-os.environ["OPEN312_ROOT_PATH"] = "/"
-os.environ["OPEN312_SECURE_COOKIE"] = "true"
 
-from main import app
+from demo.data import build_catalog, create_report
+from services.directories import ROOT_DIR
+
+if ROOT_DIR.resolve() != demo_data_dir:
+    raise RuntimeError("Demo 必须在独立进程中启动，不能复用其他环境的路径模块")
+
+assets = Path(__file__).resolve().parent / "demo" / "static"
+logger = logging.getLogger("open312.demo")
 
 
-@app.middleware("http")
-async def demo_setup_gate(request: Request, call_next):
-    # Keep existing login and write APIs closed until the visitor demo is ready.
-    if request.method in {"GET", "HEAD"} and request.url.path == "/health":
-        return await call_next(request)
-    if request.method in {"GET", "HEAD"} and request.url.path == "/":
-        return HTMLResponse("""<!doctype html>
-<html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Open312 Demo</title>
-<style>body{font:18px/1.6 system-ui,sans-serif;max-width:680px;margin:12vh auto;padding:24px;color:#182536}h1{font-size:42px}p{color:#526174}</style>
-<main><h1>Open312 Demo</h1>
-<p>A grade management and analysis system for China's 3+1+2 subject selection model.</p>
-<p>The interactive demo is being prepared. Please check back soon.</p></main></html>""")
-    return JSONResponse(
-        status_code=503,
-        content={"detail": "The interactive demo is being prepared."},
-        headers={"Retry-After": "3600"},
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.catalog = build_catalog()
+    logger.info("Demo ready: 120 synthetic students, 4 exams; read-only visitor access")
+    yield
+
+
+# Production auth, upload, edit, and admin routers are never registered here.
+app = FastAPI(title="Open312 Demo", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.mount("/assets", StaticFiles(directory=assets), name="demo-assets")
+
+
+@app.get("/")
+def home():
+    return FileResponse(assets / "index.html", media_type="text/html")
+
+
+@app.get("/health")
+def health():
+    return {"status": "healthy", "environment": "demo", "synthetic_data": True}
+
+
+@app.get("/api/demo/catalog")
+def catalog(request: Request):
+    return request.app.state.catalog["meta"]
+
+
+def get_exam(request: Request, exam_id: int, mode: str):
+    exam = request.app.state.catalog["exams"].get((exam_id, mode))
+    if exam is None:
+        raise HTTPException(status_code=404, detail="Sample exam not found.")
+    return exam
+
+
+@app.get("/api/demo/exams/{exam_id}")
+def results(request: Request, exam_id: int, mode: Literal["converted", "raw"] = "converted"):
+    return get_exam(request, exam_id, mode)
+
+
+@app.get("/api/demo/trends")
+def trends(
+    request: Request,
+    students: str = Query("1,2,3", max_length=60),
+    subject: Literal["total", "chinese", "math", "english", "physics", "chemistry", "biology", "history", "politics", "geography"] = "total",
+    metric: Literal["score", "rank"] = "score",
+    mode: Literal["converted", "raw"] = "converted",
+):
+    try:
+        student_ids = list(dict.fromkeys(int(value) for value in students.split(",")))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Choose valid sample students.")
+    meta = request.app.state.catalog["meta"]
+    known = {student["id"] for student in meta["students"]}
+    if not 1 <= len(student_ids) <= 3 or not set(student_ids) <= known:
+        raise HTTPException(status_code=400, detail="Choose between one and three sample students.")
+    series = []
+    for student_id in student_ids:
+        values = []
+        for exam in meta["exams"]:
+            row = next(row for row in get_exam(request, exam["id"], mode)["rows"] if row["id"] == student_id)
+            values.append(row["total" if metric == "score" else "rank"] if subject == "total" else row["scores" if metric == "score" else "ranks"][subject])
+        student = next(student for student in meta["students"] if student["id"] == student_id)
+        series.append({"id": student_id, "name": student["name"], "track": student["track"], "values": values})
+    return {"series": series}
+
+
+class ReportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    exam_id: int
+    mode: Literal["converted", "raw"] = "converted"
+    include_summary: bool = True
+    include_trends: bool = True
+
+
+@app.post("/api/demo/report")
+def report(request: Request, options: ReportRequest):
+    exam = get_exam(request, options.exam_id, options.mode)
+    # In-memory workbooks avoid shared filenames and cross-visitor overwrites.
+    content = create_report(request.app.state.catalog, exam, options.include_summary, options.include_trends)
+    return StreamingResponse(
+        BytesIO(content),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="Open312-{exam["date"]}-{options.mode}.xlsx"'},
     )

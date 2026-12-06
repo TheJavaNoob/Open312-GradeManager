@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore Open312: an interactive grade management and analysis demo with synthetic student data. No account needed.">
+  <title>Open312 — Interactive Demo</title>
+  <link rel="stylesheet" href="/assets/demo.css">
+  <script src="/assets/demo.js" defer></script>
+</head>
+<body>
+<header class="site-header"><div class="header-inner"><a href="/" class="brand" aria-label="Open312 home"><span class="brand-mark">312</span>Open312<span class="brand-caption">PROJECT DEMO</span></a><a class="source-link" href="https://github.com/TheJavaNoob/Open312-GradeManager/tree/codex/render-demo" target="_blank" rel="noopener noreferrer">View source ↗</a></div></header>
+<main>
+  <section class="hero">
+    <div><div class="eyebrow"><span class="status-dot"></span>EXPLORE WITHOUT AN ACCOUNT</div><h1>Every score tells<br>a bigger story.</h1><p class="hero-copy">Turn exam records into useful insight. Explore subject choices, follow student progress, and generate reports with Open312.</p><div class="hero-links"><a href="#workspace" class="primary-link">Explore the sample ↓</a><span>Read-only · Entirely synthetic data</span></div></div>
+    <aside class="model-card"><div class="eyebrow">THE CONTEXT</div><h2>One cohort. Different paths.</h2><p>China's <strong>3 + 1 + 2</strong> model lets students choose different subject combinations.</p><div class="model-row"><b>3</b><span>Chinese · Mathematics · English<small>Required for every student</small></span></div><div class="model-row"><b>1</b><span>Physics <em>or</em> History<small>Defines the student's track</small></span></div><div class="model-row"><b>2</b><span>Two other electives<small>Chemistry · Biology · Politics · Geography</small></span></div><p class="model-note">Open312 accounts for these choices when calculating totals and rankings.</p></aside>
+  </section>
+  <section class="stats" aria-label="Sample dataset"><div><strong>120</strong><span>synthetic students</span></div><div><strong>4</strong><span>sample exams</span></div><div><strong>4</strong><span>classes</span></div><div><strong>2</strong><span>subject tracks</span></div></section>
+  <section id="workspace" class="workspace">
+    <div class="workspace-bar"><nav aria-label="Demo views" class="tabs"><button type="button" class="tab active" data-view="results" aria-current="page">01 <span>Exam results</span></button><button type="button" class="tab" data-view="progress">02 <span>Student progress</span></button><button type="button" class="tab" data-view="export">03 <span>Export report</span></button></nav><label class="mode-label">Score mode <select id="score-mode"><option value="converted">Converted scores</option><option value="raw">Raw scores</option></select></label></div>
+    <div id="app-status" role="status" aria-live="polite">Loading the sample dataset…</div><div id="app-error" role="alert" hidden></div><noscript><p>This interactive demo needs JavaScript. Please enable it to explore the sample.</p></noscript>
+    <div id="demo-content" hidden>
+      <section id="view-results" class="view" aria-labelledby="results-title">
+        <div class="section-heading"><div><div class="eyebrow">A COHORT AT A GLANCE</div><h2 id="results-title">Every score, in context.</h2><p>Filter the cohort, compare results, or select a student to explore their progress.</p></div><button type="button" id="reset-filters" class="quiet-button">Reset filters ↺</button></div>
+        <div class="filters"><label>Exam<select id="exam-select"></select></label><label>Class<select id="class-filter"><option value="">All classes</option></select></label><label>Track<select id="track-filter"><option value="">Both tracks</option><option>Physics</option><option>History</option></select></label><label>Combination<select id="combo-filter"><option value="">All combinations</option></select></label><label class="search-label">Find a student<input id="student-search" type="search" placeholder="Name or student ID" autocomplete="off"></label></div>
+        <div class="table-toolbar"><span id="result-count" aria-live="polite"></span><span>Click column headings to sort · Scroll horizontally for more columns →</span></div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable exam results"><table id="results-table"><caption class="sr-only">Synthetic exam scores. Total ranks are calculated separately within Physics and History tracks.</caption><thead id="results-head"></thead><tbody id="results-body"></tbody></table></div>
+        <p id="empty-results" class="empty" hidden>No matching students. Try a different filter or reset the selection.</p>
+        <div id="subject-key" class="subject-key" aria-label="Subject abbreviations"></div>
+        <div class="explanation"><p><strong>Reading the table.</strong> Each student takes C/M/E, either F or H, and two of K/B/P/G. The six-subject total is out of 750. Total ranks are calculated within each track; subject ranks compare students taking that subject.</p><p><strong>Score conversion.</strong> Converted mode applies the project's percentile conversion to K/B/P/G. C/M/E/F/H retain raw scores. This demonstrates the project's existing rules, rather than a universal policy for every province. A dash means not selected or absent; missing scores are never treated as zero.</p></div>
+      </section>
+      <section id="view-progress" class="view" aria-labelledby="progress-title" hidden>
+        <div class="section-heading"><div><div class="eyebrow">BEYOND A SINGLE EXAM</div><h2 id="progress-title">Follow the learning journey.</h2><p>Start with a sample story, or compare up to three students of your choice.</p></div></div>
+        <div id="story-cards" class="story-grid"></div>
+        <div class="chart-card"><div class="chart-controls"><label>Student 1<select id="student-1"></select></label><label>Student 2<select id="student-2"></select></label><label>Student 3<select id="student-3"></select></label><label>Chart<select id="chart-type"><option value="line">Progress over time</option><option value="radar">Subject profile</option></select></label><label>Subject<select id="trend-subject"><option value="total">Six-subject total</option></select></label><label>Measure<select id="trend-metric"><option value="score">Score</option><option value="rank">Rank</option></select></label></div>
+        <div class="chart-heading"><h3 id="chart-title">Score progress</h3><span id="chart-note"></span></div><div id="chart" class="chart-container" role="img" aria-label="Student score chart"></div><div id="chart-legend" class="chart-legend"></div><p id="chart-caption" class="chart-caption"></p>
+        <details class="data-details"><summary>View the chart data as a table</summary><div class="table-scroll" id="chart-data"></div></details></div>
+      </section>
+      <section id="view-export" class="view" aria-labelledby="export-title" hidden>
+        <div class="section-heading"><div><div class="eyebrow">FROM ANALYSIS TO ACTION</div><h2 id="export-title">A report you can take away.</h2><p>Generate an English Excel workbook from the same results shown in this demo.</p></div></div>
+        <div class="export-grid"><form id="report-form" class="export-card"><label>Sample exam<select id="report-exam"></select></label><p id="report-mode"></p><fieldset><legend>Workbook contents</legend><label class="check"><input type="checkbox" checked disabled> Exam results and subject key <span>Always included</span></label><label class="check"><input id="include-summary" type="checkbox" checked> Class summary</label><label class="check"><input id="include-trends" type="checkbox" checked> Student score and rank trends</label></fieldset><button type="submit" id="download-report" class="primary-button">Download Excel report ↓</button><p id="download-status" role="status" aria-live="polite"></p></form><aside class="report-preview"><div class="eyebrow">INSIDE THE WORKBOOK</div><div class="sheet-preview"><div class="sheet-top"><i></i><i></i><i></i><span>Open312 report.xlsx</span></div><div class="sheet-rows"><span>Student</span><span>C</span><span>M</span><span>E</span><span>Total</span><span>Noah Lin</span><span>…</span><span>…</span><span>…</span><span>…</span><span>Emma Xu</span><span>…</span><span>…</span><span>…</span><span>…</span><span>Leo Chen</span><span>…</span><span>…</span><span>…</span><span>…</span></div><div class="sheet-tabs">Results &nbsp; / &nbsp; Class summary &nbsp; / &nbsp; Guide</div></div><p>Real calculations, a real workbook.<br>All identities and scores remain fictional.</p><small>Exports include the full selected exam. Table filters affect browsing only.</small></aside></div>
+      </section>
+    </div>
+  </section>
+</main>
+<footer><a href="/" class="footer-brand">Open312</a><p>A grade management and analysis project.<br>This public demo uses synthetic data and does not accept uploads or edits.</p><span>Built for exploration.</span></footer>
+</body>
+</html>

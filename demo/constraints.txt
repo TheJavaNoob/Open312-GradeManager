@@ -1,0 +1,3 @@
+# The shared calculation engine is validated with these DataFrame semantics.
+numpy==1.26.4
+pandas==2.1.3
