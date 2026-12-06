@@ -33,18 +33,15 @@
       <div id="exams-table" aria-label="Sample exam list"></div>
     </section>
     <section id="view-exam" class="view exam-detail" aria-labelledby="exam-title" hidden>
-      <button type="button" class="back-link" id="back-exams">← Exams</button>
-      <div class="section-heading"><div class="exam-heading"><h2 id="exam-title">Exam</h2><span id="exam-date"></span><span class="badge">Synthetic data</span></div><a id="exam-export" class="primary-button" href="#">Export report</a></div>
-      <p id="exam-description" class="muted"></p>
-      <div class="processing-bar"><div class="stage-tabs" role="group" aria-label="Import processing stages"><button type="button" data-stage="imported">1. Imported file</button><span aria-hidden="true">→</span><button type="button" data-stage="recognized">2. Matching &amp; inference</button><span aria-hidden="true">→</span><button type="button" data-stage="calculated" class="active">3. Calculated results</button></div><button type="button" id="replay-processing">Replay processing</button></div>
-      <p id="processing-summary" role="status" aria-live="polite"></p>
-      <div class="processing-actions"><a id="source-download" href="#">Download input .xlsx</a><button type="button" id="next-stage" hidden>Next →</button></div>
+      <div class="section-heading exam-topline"><div class="exam-heading"><button type="button" class="back-link" id="back-exams">← Exams</button><h2 id="exam-title">Exam</h2><span id="exam-date"></span><span class="badge">Synthetic data</span></div><button type="button" id="next-sample" class="primary-button">View next sample →</button></div>
+      <section class="exam-controls" aria-label="Exam rules and processing">
+        <p id="exam-rules"></p>
+        <p class="processing-caption">See how the imported workbook becomes results. Select a stage to compare the original scores, matched students and subject choices, and final calculations.</p>
+        <div class="processing-tools"><div class="stage-tabs" role="group" aria-label="Import processing stages"><button type="button" data-stage="imported">1. Imported file</button><span aria-hidden="true">→</span><button type="button" data-stage="recognized">2. Matching &amp; inference</button><span aria-hidden="true">→</span><button type="button" data-stage="calculated" class="active">3. Calculated results</button></div><p id="processing-summary" role="status" aria-live="polite"></p></div>
+        <div id="conversion-detail" class="student-calculation" aria-live="polite" hidden></div>
+      </section>
       <div class="filters"><label for="class-filter">Class</label><select id="class-filter"><option value="">All classes</option></select><label for="track-filter">Track</label><select id="track-filter"><option value="">All tracks</option><option>Physics</option><option>History</option></select><label for="combo-filter">Combination</label><select id="combo-filter"><option value="">All combinations</option></select><input id="student-search" type="search" aria-label="Find a student" placeholder="Search name or student ID…" autocomplete="off"><button type="button" id="reset-filters">Reset filters</button></div>
-      <p id="result-count" class="muted" aria-live="polite"></p>
       <div id="exam-table" aria-label="Exam data with grouped subject headers"></div>
-      <div id="subject-key" class="subject-key" aria-label="Subject abbreviations"></div>
-      <p id="exam-table-note" class="table-note"></p>
-      <aside id="conversion-detail" class="conversion-detail" aria-live="polite" hidden></aside>
     </section>
     <div id="legacy-mode" class="legacy-mode" hidden><label for="score-mode">Score mode</label><select id="score-mode"><option value="converted">Converted scores</option><option value="raw">Raw scores</option></select></div>
       <section id="view-progress" class="view" aria-labelledby="progress-title" hidden>

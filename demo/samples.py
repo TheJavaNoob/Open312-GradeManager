@@ -127,12 +127,12 @@ def columns_for(subjects, info, stage):
     for subject, code, name, _, _ in SUBJECTS:
         if subject not in subjects:
             continue
-        children = [leaf("Raw", f"{subject.name.lower()}:original_score", 80)]
+        children = [leaf("Raw", f"{subject.name.lower()}:original_score", 80 if stage == "calculated" else 110)]
         if stage == "calculated":
             if info["selected"] and code in "KBPG":
                 children.append(leaf("Converted", f"{subject.name.lower()}:normalized_score", 120, cssClass="converted-cell"))
             children += [leaf("Class #", f"{subject.name.lower()}:class_rank", 90), leaf("Cohort #", f"{subject.name.lower()}:grade_rank", 95)]
-        columns.append({"title": code, "headerTooltip": name, "columns": children})
+        columns.append({"title": name, "headerTooltip": f"{code} · {name}", "columns": children})
     if stage == "calculated":
         total_names = {"total3": "CME total", "total4": "CME + F/H", "total6": "Six-subject total", "total9": "Nine-subject total"}
         for tag in info["totals"]:
