@@ -109,6 +109,71 @@ class DemoIntegrationTests(unittest.TestCase):
         self.assertEqual(before, hashlib.sha256(database.read_bytes()).digest())
         self.assertEqual(self.app.state.catalog, rebuilt)
 
+    def test_exam_samples_preserve_identity_and_infer_only_when_supported(self):
+        meta = self.client.get('/api/demo/samples').json()
+        self.assertEqual(len(meta['exams']), 5)
+        before, after = meta['identity_example']
+        self.assertEqual(before['person_id'], after['person_id'])
+        self.assertEqual(before['name'], after['name'])
+        self.assertNotEqual(before['number'], after['number'])
+        self.assertNotEqual(before['class_id'], after['class_id'])
+        for exam_id, expected_total in [(1,'total9'), (2,'total9'), (3,'total6'), (4,'total6'), (5,'total3')]:
+            sample = self.client.get(f'/api/demo/samples/{exam_id}').json()
+            self.assertEqual(len(sample['rows']), 120)
+            row = next(row for row in sample['rows'] if row['name'] == before['name'])
+            self.assertEqual(row['id'], before['person_id'])
+            self.assertIn(f'{expected_total}:total_score', row)
+        placement = self.client.get('/api/demo/samples/3?stage=recognized').json()
+        self.assertEqual(placement['processing']['matched'], 120)
+        self.assertEqual(placement['processing']['changed_numbers'], 120)
+        self.assertGreater(placement['processing']['changed_classes'], 0)
+        inferred = self.client.get('/api/demo/samples/4').json()
+        self.assertEqual(inferred['processing']['inferred'], 119)
+        self.assertEqual(inferred['processing']['needs_review'], 1)
+        unresolved = [row for row in inferred['rows'] if row['_needs_review']]
+        self.assertEqual(len(unresolved), 1)
+        self.assertEqual(unresolved[0]['combo_source'], 'Needs review')
+        self.assertIsNone(unresolved[0]['total6:total_score'])
+        for exam_id in [1, 2, 5]:
+            sample = self.client.get(f'/api/demo/samples/{exam_id}').json()
+            self.assertFalse(sample['processing']['selected'])
+            self.assertEqual(sample['processing']['inferred'], 0)
+            self.assertFalse(any('normalized_score' in column.get('field','') for group in sample['columns'] for column in group.get('columns',[])))
+
+    def test_sample_processing_replay_matches_workbook_and_computed_values(self):
+        imported = self.client.get('/api/demo/samples/4?stage=imported').json()
+        recognized = self.client.get('/api/demo/samples/4?stage=recognized').json()
+        calculated = self.client.get('/api/demo/samples/4?stage=calculated').json()
+        self.assertNotIn('Subject combination', imported['processing']['source_columns'])
+        self.assertNotIn('subject_combination', [column.get('field') for column in imported['columns']])
+        self.assertFalse(any(row['_needs_review'] for row in imported['rows']))
+        for stage in [imported, recognized]:
+            self.assertFalse(any('normalized_score' in column.get('field','') for group in stage['columns'] for column in group.get('columns',[])))
+        from reports.data_analysis import calculate_normalized_score_from_percentage
+        for row in calculated['rows']:
+            for subject, conversion in row['_conversion'].items():
+                self.assertEqual(conversion['raw'], row[f'{subject}:original_score'])
+                self.assertEqual(conversion['converted'], calculate_normalized_score_from_percentage(conversion['percentile'] / 100))
+                self.assertEqual(conversion['converted'], row[f'{subject}:normalized_score'])
+        source = self.client.get('/api/demo/samples/4/source')
+        self.assertEqual(source.status_code, 200)
+        source_book = load_workbook(BytesIO(source.content), data_only=True)
+        self.assertEqual(source_book.active.max_row, 121)
+        self.assertEqual([cell.value for cell in source_book.active[1]], imported['processing']['source_columns'])
+        for exam_id in [1, 4, 5]:
+            response = self.client.get(f'/api/demo/samples/{exam_id}/report')
+            self.assertEqual(response.status_code, 200)
+            workbook = load_workbook(BytesIO(response.content), data_only=True)
+            self.assertEqual(workbook.sheetnames, ['Results','Guide'])
+            self.assertEqual(workbook['Results'].max_row, 121)
+            self.assertFalse(any(re.search('[\u4e00-\u9fff]', str(cell.value)) for sheet in workbook for row in sheet for cell in row if cell.value))
+        from demo.samples import build_samples
+        database = self.root / 'data/cohorts/demo-v2.sqlite'
+        before = hashlib.sha256(database.read_bytes()).digest()
+        rebuilt = build_samples()
+        self.assertEqual(before, hashlib.sha256(database.read_bytes()).digest())
+        self.assertEqual(rebuilt, self.app.state.samples)
+
 
 if __name__ == '__main__':
     unittest.main()

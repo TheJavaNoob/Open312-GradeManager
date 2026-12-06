@@ -22,59 +22,18 @@ async function sampleExam(id, scoreMode = mode()) {
 }
 function option(value, text) { const node = document.createElement('option'); node.value = value; node.textContent = text; return node; }
 function switchView(view, updateHash = true) {
-  if (!['results', 'progress', 'export'].includes(view)) view = 'results';
+  if (!['overview','exams','exam','progress','export'].includes(view)) view = 'overview';
   document.querySelectorAll('.view').forEach(node => { node.hidden = node.id !== `view-${view}`; });
   document.querySelectorAll('[data-view]').forEach(node => {
-    node.classList.toggle('active', node.dataset.view === view);
-    if (node.dataset.view === view) node.setAttribute('aria-current', 'page'); else node.removeAttribute('aria-current');
+    const active = node.dataset.view === (view === 'exam' ? 'exams' : view);
+    node.classList.toggle('active', active);
+    if (active) node.setAttribute('aria-current', 'page'); else node.removeAttribute('aria-current');
   });
+  $('legacy-mode').hidden = !['progress','export'].includes(view);
   if (updateHash) history.replaceState(null, '', `#${view}`);
+  window.dispatchEvent(new CustomEvent('demo:view-change', {detail:view}));
 }
 function updateReportMode() { $('report-mode').textContent = `Score mode: ${mode() === 'raw' ? 'Raw scores' : 'Converted scores'}. Change this using the selector above.`; }
-async function loadResults() {
-  const revision = ++state.resultRevision;
-  $('results-table').setAttribute('aria-busy', 'true');
-  const exam = await sampleExam($('exam-select').value);
-  if (revision !== state.resultRevision) return;
-  state.exam = exam;
-  $('results-table').setAttribute('aria-busy', 'false');
-  renderResults();
-}
-function filteredRows() {
-  const query = $('student-search').value.toLowerCase().trim();
-  return state.exam.rows.filter(row => (!$('class-filter').value || row.class_id === Number($('class-filter').value)) && (!$('track-filter').value || row.track === $('track-filter').value) && (!$('combo-filter').value || row.combination === $('combo-filter').value) && (!query || row.name.toLowerCase().includes(query) || row.number.includes(query)));
-}
-function renderResults() {
-  if (!state.exam) return;
-  const rows = filteredRows();
-  rows.sort((a, b) => {
-    const aValue = a[state.sort], bValue = b[state.sort];
-    if (aValue == null) return bValue == null ? 0 : 1;
-    if (bValue == null) return -1;
-    const order = typeof aValue === 'string' ? aValue.localeCompare(bValue) : aValue - bValue;
-    return (state.descending ? -order : order) || a.number.localeCompare(b.number);
-  });
-  const sortButton = (key, label) => `<button type="button" data-sort="${key}">${label}${state.sort === key ? (state.descending ? ' ↓' : ' ↑') : ' ↕'}</button>`;
-  const heading = (key, label, title = '') => `<th scope="col"${title ? ` title="${title}"` : ''}${state.sort === key ? ` aria-sort="${state.descending ? 'descending' : 'ascending'}"` : ''}>${sortButton(key, label)}</th>`;
-  $('results-head').innerHTML = `<tr>${heading('name','Student')}${heading('class_id','Class')}<th scope="col" title="Physics or History track">Track</th><th scope="col" title="Three elective subject codes">Combo</th>${state.meta.subjects.map(subject => `<th scope="col"><abbr title="${subject.name} — maximum ${subject.maximum}">${subject.code}</abbr></th>`).join('')}${heading('total','Total / 750')}${heading('rank','Track #','Total rank within Physics or History')}${heading('class_rank','Class #','Total rank within class')}</tr>`;
-  $('results-body').innerHTML = rows.map(row => `<tr><td><button type="button" class="student-link" data-student="${row.id}">${escapeHTML(row.name)}</button>${row.absent ? '<span class="absence" title="One selected subject is absent">Absent</span>' : ''}<span class="student-id">${row.number}</span></td><td>${row.class_id}</td><td>${row.track}</td><td><span class="combo">${row.combination}</span></td>${state.meta.subjects.map(subject => `<td title="${row.scores[subject.key] == null ? ((row.combination.includes(subject.code) || ['C','M','E'].includes(subject.code)) ? 'Absent' : 'Not selected') : `${subject.name}: ${fmt(row.scores[subject.key])}; raw: ${fmt(row.originals[subject.key])}`}">${fmt(row.scores[subject.key])}</td>`).join('')}<td class="total">${fmt(row.total)}</td><td>${fmt(row.rank)}</td><td>${fmt(row.class_rank)}</td></tr>`).join('');
-  $('result-count').textContent = `${rows.length} of 120 students · ${state.exam.name}`;
-  $('empty-results').hidden = rows.length !== 0;
-  document.querySelectorAll('[data-sort]').forEach(button => button.addEventListener('click', () => {
-    const key = button.dataset.sort;
-    state.descending = state.sort === key ? !state.descending : key === 'total';
-    state.sort = key;
-    renderResults();
-  }));
-  document.querySelectorAll('[data-student]').forEach(button => button.addEventListener('click', safely(async () => {
-    $('student-1').value = button.dataset.student;
-    $('student-2').value = ''; $('student-3').value = '';
-    $('chart-type').value = 'line'; $('trend-subject').value = 'total'; $('trend-metric').value = 'score';
-    switchView('progress');
-    $('workspace').scrollIntoView({behavior: 'smooth'});
-    await loadChart();
-  })));
-}
 const svgNS = 'http://www.w3.org/2000/svg';
 function svgNode(name, attributes = {}, text = '') {
   const node = document.createElementNS(svgNS, name);
@@ -186,14 +145,149 @@ async function downloadReport(event) {
   } catch (error) { $('download-status').textContent = error.message; }
   finally { button.disabled = false; button.textContent = 'Download Excel report ↓'; }
 }
-async function init() {
-  state.meta = await (await api('/api/demo/catalog')).json();
-  for (const exam of state.meta.exams) {
-    $('exam-select').append(option(exam.id, exam.name)); $('report-exam').append(option(exam.id, exam.name));
+
+const sampleState = {meta:null, current:null, stage:'calculated', table:null, list:null, revision:0};
+const stages = ['imported','recognized','calculated'];
+function viewButton(cell) {
+  const button = document.createElement('button');
+  button.type = 'button'; button.className = 'table-button'; button.textContent = 'View';
+  button.addEventListener('click', safely(() => showSample(cell.getRow().getData().id)));
+  return button;
+}
+function renderExamList() {
+  if (sampleState.list) { sampleState.list.redraw(true); return; }
+  sampleState.list = new Tabulator('#exams-table', {
+    data:sampleState.meta.exams, layout:'fitColumns', placeholder:'No sample exams',
+    columnDefaults:{vertAlign:'middle'}, initialSort:[{column:'date',dir:'asc'}],
+    columns:[
+      {title:'Exam name',field:'name',minWidth:220,widthGrow:2},
+      {title:'Date',field:'date',width:115},
+      {title:'Grade',field:'grade',width:90},
+      {title:'Subjects',field:'subjects',width:125},
+      {title:'Exam type',field:'type',width:190},
+      {title:'Actions',field:'id',width:90,headerSort:false,formatter:viewButton},
+    ],
+  });
+}
+function decorateColumns(columns) {
+  return columns.map(column => {
+    const decorated = {...column};
+    if (column.columns) decorated.columns = decorateColumns(column.columns);
+    else if (column.field.includes(':')) {
+      decorated.sorter = 'number'; decorated.hozAlign = 'right'; decorated.sorterParams = {alignEmptyValues:'bottom'};
+      decorated.formatter = cell => fmt(cell.getValue());
+      if (column.field.endsWith(':normalized_score')) {
+        decorated.formatter = cell => {
+          if (cell.getValue() == null) return '—';
+          const button = document.createElement('button');
+          button.type = 'button'; button.className = 'converted-value'; button.textContent = fmt(cell.getValue());
+          button.title = 'Show the raw score to converted score calculation';
+          button.addEventListener('click', () => showConversion(cell.getRow().getData(), column.field.split(':')[0]));
+          return button;
+        };
+      }
+    }
+    return decorated;
+  });
+}
+function showConversion(row, subjectKey) {
+  const value = row._conversion[subjectKey];
+  const subject = sampleState.meta.subjects.find(subject => subject.key === subjectKey);
+  $('conversion-detail').innerHTML = `<h3>${escapeHTML(row.name)} · ${subject.code} (${subject.name})</h3><p>Raw score <strong>${fmt(value.raw)}</strong> → percentile <strong>${fmt(value.percentile)}%</strong> among <strong>${value.candidates}</strong> valid ${subject.name} scores → converted score <strong>${fmt(value.converted)}</strong>.</p><p>The percentile is ranked from low to high; a higher percentile produces a higher converted score. This result uses the original project's piecewise percentile conversion.</p>`;
+  $('conversion-detail').hidden = false;
+  $('conversion-detail').scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+function processingText(sample) {
+  const info = sample.processing;
+  if (sample.stage === 'imported') return `${info.students} rows loaded from the input workbook. ${info.provided ? 'Subject combinations are supplied in the file.' : 'The input has no subject-combination column.'} No converted scores, totals or ranks appear in this stage.`;
+  const matching = `${info.matched} students matched by name · ${info.new_students} new students · ${info.changed_numbers} student numbers changed · ${info.changed_classes} students changed class.`;
+  const choices = info.selected ? (info.provided ? 'Subject combinations read from the file.' : `${info.inferred} combinations inferred · ${info.needs_review} ${info.needs_review === 1 ? 'row needs' : 'rows need'} review.`) : 'No subject combination is inferred for this exam type.';
+  if (sample.stage === 'recognized') return `${matching} ${choices}`;
+  return `${choices} ${info.selected ? 'Elective scores are converted; totals are ranked separately within Physics and History tracks.' : 'Raw scores are used for totals and cohort ranks.'}`;
+}
+function filterSampleTable() {
+  if (!sampleState.table || !sampleState.current) return;
+  $('conversion-detail').hidden = true;
+  const search = $('student-search').value.trim().toLowerCase();
+  const classId = $('class-filter').value;
+  const track = $('track-filter').disabled ? '' : $('track-filter').value;
+  const combo = $('combo-filter').disabled ? '' : $('combo-filter').value;
+  sampleState.table.setFilter(row =>
+    (!classId || row.class_id === Number(classId)) &&
+    (!track || (track === 'Physics' ? row.subject_combination.startsWith('F') : row.subject_combination.startsWith('H'))) &&
+    (!combo || (combo === '__review__' ? row._needs_review : row.subject_combination === combo)) &&
+    (!search || row.name.toLowerCase().includes(search) || row.student_number.includes(search))
+  );
+}
+function renderSample(sample, sameExam) {
+  const info = sample.processing;
+  $('exam-title').textContent = sample.exam.name;
+  $('exam-date').textContent = sample.exam.date;
+  $('exam-description').textContent = sample.exam.description;
+  $('exam-export').href = `/api/demo/samples/${sample.exam.id}/report`;
+  $('source-download').href = `/api/demo/samples/${sample.exam.id}/source`;
+  $('processing-summary').textContent = processingText(sample);
+  document.querySelectorAll('[data-stage]').forEach(button => {
+    const active = button.dataset.stage === sample.stage;
+    button.classList.toggle('active', active); button.setAttribute('aria-pressed', String(active));
+  });
+  $('next-stage').hidden = sample.stage === 'calculated';
+  $('next-stage').textContent = sample.stage === 'imported' ? 'Match students & infer choices →' : 'Calculate scores & ranks →';
+  $('conversion-detail').hidden = true;
+  if (!sameExam) {
+    $('class-filter').replaceChildren(option('', 'All classes'));
+    [...new Set(sample.rows.map(row => row.class_id))].sort().forEach(id => $('class-filter').append(option(id, `Class ${id}`)));
+    $('combo-filter').replaceChildren(option('', 'All combinations'));
+    // Choices come from the recognized sample, not the source's missing columns.
+    ['FKB','FKG','FBG','HKB','HBG','HBP','HPG'].forEach(combo => $('combo-filter').append(option(combo, combo)));
+    if (info.needs_review) $('combo-filter').append(option('__review__','Needs review'));
+    $('track-filter').value = ''; $('student-search').value = '';
   }
-  $('exam-select').value = state.meta.exams.at(-1).id; $('report-exam').value = state.meta.exams.at(-1).id;
-  for (let index = 1; index <= 4; index++) $('class-filter').append(option(index, `Class ${index}`));
-  [...new Set(state.meta.students.map(student => student.combination))].sort().forEach(combo => $('combo-filter').append(option(combo, combo)));
+  const canFilterChoices = info.selected && (sample.stage !== 'imported' || info.provided);
+  $('combo-filter').disabled = !canFilterChoices; $('track-filter').disabled = !canFilterChoices;
+  const note = info.selected ? 'Raw and Converted scores are shown together for K/B/P/G. Select a Converted value to inspect its calculation. Total ranks are within the same track.' : 'No elective conversion applies to this exam. Each subject and total includes class and cohort ranks.';
+  $('exam-table-note').textContent = sample.stage === 'calculated' ? `${note} A dash is an absent or unselected score. Pink rows need review. Scroll horizontally for more subjects and totals.` : 'This is a replay of the sample workbook processing. Pink rows need review; no combination is guessed from an incomplete set of scores.';
+  const columns = decorateColumns(sample.columns);
+  if (!sampleState.table) {
+    sampleState.table = new Tabulator('#exam-table', {
+      height:'560px', layout:'fitColumns', data:sample.rows, columns,
+      placeholder:'No matching students', initialSort:[{column:'student_number',dir:'asc'}],
+      columnDefaults:{vertAlign:'middle',headerHozAlign:'left'},
+      rowFormatter:row => row.getElement().classList.toggle('exam-warning-row', Boolean(row.getData()._needs_review)),
+    });
+    sampleState.table.on('tableBuilt', filterSampleTable);
+    sampleState.table.on('dataFiltered', (_, rows) => { $('result-count').textContent = `${rows.length} of ${sampleState.current.rows.length} students`; });
+  } else {
+    sampleState.table.clearFilter();
+    sampleState.table.setColumns(columns);
+    sampleState.table.setData(sample.rows).then(() => {
+      sampleState.table.setSort('student_number','asc');
+      filterSampleTable(); sampleState.table.redraw(true);
+    });
+  }
+  $('result-count').textContent = `${sample.rows.length} students`;
+}
+async function showSample(examId, stage = 'calculated') {
+  const revision = ++sampleState.revision;
+  const sameExam = sampleState.current?.exam.id === Number(examId);
+  const sample = await (await api(`/api/demo/samples/${examId}?stage=${stage}`)).json();
+  if (revision !== sampleState.revision) return;
+  sampleState.current = sample; sampleState.stage = stage;
+  switchView('exam', false); history.replaceState(null, '', `#exam-${examId}`);
+  renderSample(sample, sameExam);
+}
+async function routeHash() {
+  const match = location.hash.match(/^#exam-(\d+)$/);
+  if (match) await showSample(Number(match[1]));
+  else switchView(location.hash.slice(1), false);
+}
+async function init() {
+  [state.meta, sampleState.meta] = await Promise.all([
+    api('/api/demo/catalog').then(response => response.json()),
+    api('/api/demo/samples').then(response => response.json()),
+  ]);
+  for (const exam of state.meta.exams) $('report-exam').append(option(exam.id, exam.name));
+  $('report-exam').value = state.meta.exams.at(-1).id;
   for (let index = 1; index <= 3; index++) {
     const select = $(`student-${index}`);
     if (index > 1) select.append(option('', 'None'));
@@ -201,8 +295,9 @@ async function init() {
     select.value = state.meta.students.find(student => student.name === state.meta.featured[index - 1].name).id;
   }
   state.meta.subjects.forEach(subject => $('trend-subject').append(option(subject.key, `${subject.code} · ${subject.name}`)));
-  $('subject-key').innerHTML = state.meta.subjects.map(subject => `<span><b>${subject.code}</b>${subject.name}</span>`).join('');
-  $('story-cards').innerHTML = state.meta.featured.map((story, index) => `<button type="button" class="story-card" data-story="${index}"><span class="eyebrow">${story.label} ↗</span><strong>${story.name}</strong><p>${story.description}</p></button>`).join('');
+  $('subject-key').innerHTML = sampleState.meta.subjects.map(subject => `<span><b>${subject.code}</b>${subject.name}</span>`).join('');
+  $('identity-example').innerHTML = sampleState.meta.identity_example.map(student => `<tr><td>${escapeHTML(student.name)}</td><td>${student.grade}</td><td>${student.number}</td><td>Class ${student.class_id}</td><td>${student.combination}</td></tr>`).join('');
+  $('story-cards').innerHTML = state.meta.featured.map((story, index) => `<button type="button" class="story-card" data-story="${index}"><span class="eyebrow">${story.label}</span><strong>${story.name}</strong><p>${story.description}</p></button>`).join('');
   document.querySelectorAll('[data-story]').forEach(button => button.addEventListener('click', safely(async () => {
     const index = Number(button.dataset.story);
     $('student-1').value = state.meta.students.find(student => student.name === state.meta.featured[index].name).id;
@@ -211,17 +306,23 @@ async function init() {
     await loadChart();
   })));
   document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => switchView(button.dataset.view)));
-  window.addEventListener('hashchange', () => switchView(location.hash.slice(1), false));
-  $('exam-select').addEventListener('change', safely(async () => { $('report-exam').value = $('exam-select').value; await loadResults(); }));
-  for (const id of ['class-filter','track-filter','combo-filter']) $(id).addEventListener('change', renderResults);
-  $('student-search').addEventListener('input', renderResults);
-  $('reset-filters').addEventListener('click', () => { ['class-filter','track-filter','combo-filter','student-search'].forEach(id => { $(id).value = ''; }); state.sort = 'number'; state.descending = false; renderResults(); });
-  $('score-mode').addEventListener('change', safely(async () => { updateReportMode(); await Promise.all([loadResults(), loadChart()]); }));
+  window.addEventListener('demo:view-change', event => { if (event.detail === 'exams') renderExamList(); });
+  window.addEventListener('hashchange', safely(routeHash));
+  $('explore-samples').addEventListener('click', () => switchView('exams'));
+  $('back-exams').addEventListener('click', () => switchView('exams'));
+  $('try-import').addEventListener('click', safely(() => showSample(4,'imported')));
+  document.querySelectorAll('[data-stage]').forEach(button => button.addEventListener('click', safely(() => showSample(sampleState.current.exam.id, button.dataset.stage))));
+  $('replay-processing').addEventListener('click', safely(() => showSample(sampleState.current.exam.id,'imported')));
+  $('next-stage').addEventListener('click', safely(() => showSample(sampleState.current.exam.id, stages[stages.indexOf(sampleState.stage) + 1])));
+  ['class-filter','track-filter','combo-filter'].forEach(id => $(id).addEventListener('change', filterSampleTable));
+  $('student-search').addEventListener('input', filterSampleTable);
+  $('reset-filters').addEventListener('click', () => { ['class-filter','track-filter','combo-filter','student-search'].forEach(id => { $(id).value = ''; }); filterSampleTable(); });
+  $('score-mode').addEventListener('change', safely(async () => { updateReportMode(); await loadChart(); }));
   ['student-1','student-2','student-3','chart-type','trend-subject','trend-metric'].forEach(id => $(id).addEventListener('change', safely(loadChart)));
   $('report-form').addEventListener('submit', downloadReport);
   updateReportMode();
-  await Promise.all([loadResults(), loadChart()]);
+  await loadChart();
   $('app-status').hidden = true; $('demo-content').hidden = false;
-  switchView(location.hash.slice(1), false);
+  await routeHash();
 }
 init().catch(error => { $('app-status').hidden = true; showError(error); });

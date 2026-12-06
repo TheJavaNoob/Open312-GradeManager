@@ -20,6 +20,7 @@ if demo_data_dir.name != "open312-demo" or demo_data_dir.is_relative_to(Path(__f
 os.environ["OPEN312_DATA_DIR"] = str(demo_data_dir)
 
 from demo.data import build_catalog, create_report
+from demo.samples import build_samples, make_report, source_file
 from services.directories import ROOT_DIR
 
 if ROOT_DIR.resolve() != demo_data_dir:
@@ -32,7 +33,8 @@ logger = logging.getLogger("open312.demo")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.catalog = build_catalog()
-    logger.info("Demo ready: 120 synthetic students, 4 exams; read-only visitor access")
+    app.state.samples = build_samples()
+    logger.info("Demo ready: read-only sample exams and legacy progress views")
     yield
 
 
@@ -54,6 +56,35 @@ def health():
 @app.get("/api/demo/catalog")
 def catalog(request: Request):
     return request.app.state.catalog["meta"]
+
+
+@app.get("/api/demo/samples")
+def samples(request: Request):
+    return request.app.state.samples["meta"]
+
+
+def get_sample(request: Request, exam_id: int, stage: str):
+    sample = request.app.state.samples["details"].get((exam_id, stage))
+    if sample is None:
+        raise HTTPException(status_code=404, detail="Sample exam not found.")
+    return sample
+
+
+@app.get("/api/demo/samples/{exam_id}")
+def sample_details(request: Request, exam_id: int, stage: Literal["imported", "recognized", "calculated"] = "calculated"):
+    return get_sample(request, exam_id, stage)
+
+
+@app.get("/api/demo/samples/{exam_id}/source")
+def sample_source(request: Request, exam_id: int):
+    get_sample(request, exam_id, "imported")
+    return FileResponse(source_file(exam_id), filename=f"Open312-sample-{exam_id}.xlsx", media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@app.get("/api/demo/samples/{exam_id}/report")
+def sample_report(request: Request, exam_id: int):
+    sample = get_sample(request, exam_id, "calculated")
+    return StreamingResponse(BytesIO(make_report(sample)), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={"Content-Disposition": f'attachment; filename="Open312-{sample["exam"]["date"]}-results.xlsx"'})
 
 
 def get_exam(request: Request, exam_id: int, mode: str):
