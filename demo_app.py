@@ -1,12 +1,13 @@
 import logging
 import os
+from hashlib import sha256
 from contextlib import asynccontextmanager
 from io import BytesIO
 from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
 
@@ -27,6 +28,8 @@ if ROOT_DIR.resolve() != demo_data_dir:
     raise RuntimeError("Demo 必须在独立进程中启动，不能复用其他环境的路径模块")
 
 assets = Path(__file__).resolve().parent / "demo" / "static"
+# Content-based URLs keep returning visitors from mixing old scripts with new markup.
+asset_version = sha256((assets / "demo.js").read_bytes() + (assets / "demo.css").read_bytes()).hexdigest()[:12]
 logger = logging.getLogger("open312.demo")
 
 
@@ -45,7 +48,8 @@ app.mount("/assets", StaticFiles(directory=assets), name="demo-assets")
 
 @app.get("/")
 def home():
-    return FileResponse(assets / "index.html", media_type="text/html")
+    markup = (assets / "index.html").read_text(encoding="utf-8")
+    return HTMLResponse(markup.replace("__DEMO_ASSET_VERSION__", asset_version), headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/health")

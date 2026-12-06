@@ -40,6 +40,8 @@ Render 控制台：https://dashboard.render.com/web/srv-dcafcaou01pc73cv40gg
 
 新接口为 `/api/demo/samples`、`/api/demo/samples/{id}?stage=imported|recognized|calculated`、`/api/demo/samples/{id}/source` 和 `/api/demo/samples/{id}/report`。导出读取同一份快照，在内存中独立生成工作簿，不使用共享输出文件名。前端脚本、样式和 Tabulator 均由服务自身提供，不依赖第三方 CDN；Tabulator 的 MIT 许可随文件保留。
 
+首页每次访问重新验证，Demo 脚本和样式的 URL 自动附带内容哈希，避免重新部署后旧浏览器缓存的脚本与新页面结构混用。
+
 ## 当前免费实例的限制
 
 闲置会休眠，首次访问可能等待；重启、重新部署或休眠后，本地数据可能丢失。样例会在下次启动时重新生成，不需要持久化用户修改，因为 Demo 不接受修改。

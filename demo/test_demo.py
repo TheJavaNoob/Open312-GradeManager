@@ -37,7 +37,13 @@ class DemoIntegrationTests(unittest.TestCase):
         cls.temporary.cleanup()
 
     def test_guest_access_and_production_routes_absent(self):
-        self.assertEqual(self.client.get('/').status_code, 200)
+        home = self.client.get('/')
+        self.assertEqual(home.status_code, 200)
+        self.assertEqual(home.headers['cache-control'], 'no-cache')
+        self.assertNotIn('__DEMO_ASSET_VERSION__', home.text)
+        for asset in ['demo.css', 'demo.js']:
+            url = re.search(r'/assets/' + re.escape(asset) + r'\?v=[a-f0-9]{12}', home.text).group()
+            self.assertEqual(self.client.get(url).content, (Path(__file__).parent / 'static' / asset).read_bytes())
         self.assertEqual(self.client.get('/health').json()['environment'], 'demo')
         self.assertFalse((self.root / 'data/users.sqlite').exists())
         self.assertTrue((self.root / 'data/cohorts/demo-v1.sqlite').exists())
